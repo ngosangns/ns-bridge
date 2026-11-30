@@ -22,7 +22,7 @@ export function toLlmError(error: unknown): LlmError {
   // The Harness compacts and retries only on this code. Grok's proxy says
   // `[input_too_large] The prompt is too long for this model's context window`,
   // which the shared classifier already recognizes; leaving it as
-  // PROVIDER_ERROR is what made an oversized turn fail instead of compacting.
+  // UNKNOWN is what made an oversized turn fail instead of compacting.
   if (isContextWindowExceededError(message)) return new LlmError(message, CONTEXT_WINDOW_EXCEEDED_CODE, options);
-  return new LlmError(message, "PROVIDER_ERROR", options);
+  return new LlmError(message, "UNKNOWN", options);
 }

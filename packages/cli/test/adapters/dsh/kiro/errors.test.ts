@@ -15,14 +15,14 @@ describe("toLlmError", () => {
   it.each([
     [
       new KiroApiError("Kiro API error: context_length_exceeded", 400, "MODEL_CONTEXT_WINDOW_EXCEEDED"),
-      "CONTEXT_OVERFLOW",
+      "CONTEXT_WINDOW_EXCEEDED",
     ],
-    [new KiroApiError("Kiro API error: quota", 429, "MONTHLY_REQUEST_COUNT"), "QUOTA_EXCEEDED"],
-    [new KiroApiError("Kiro API error: capacity", 429, "INSUFFICIENT_MODEL_CAPACITY"), "OVERLOADED"],
+    [new KiroApiError("Kiro API error: quota", 429, "MONTHLY_REQUEST_COUNT"), "QUOTA"],
+    [new KiroApiError("Kiro API error: capacity", 429, "INSUFFICIENT_MODEL_CAPACITY"), "SERVER"],
     [new KiroApiError("Kiro API error: slow down", 429, "USER_REQUEST_RATE_EXCEEDED"), "RATE_LIMIT"],
     [new KiroApiError("Kiro credentials not set.", 401), "AUTH"],
     [new KiroApiError("Kiro API error: first token timeout after max retries", 504), "TIMEOUT"],
-    [new KiroApiError("Kiro API error: 500 Internal Server Error", 500), "PROVIDER_ERROR"],
+    [new KiroApiError("Kiro API error: 500 Internal Server Error", 500), "UNKNOWN"],
   ])("classifies a typed core failure (%#)", (error, code) => {
     expect(toLlmError(error).code).toBe(code);
   });
@@ -37,13 +37,13 @@ describe("toLlmError", () => {
 
   // A few core paths still throw a plain Error, so the wording fallback stays.
   it.each([
-    ["Kiro API error: context_length_exceeded (400 too long)", "CONTEXT_OVERFLOW"],
-    ["Kiro API error: MONTHLY_REQUEST_COUNT exhausted", "QUOTA_EXCEEDED"],
-    ["Kiro API error: INSUFFICIENT_MODEL_CAPACITY", "OVERLOADED"],
+    ["Kiro API error: context_length_exceeded (400 too long)", "CONTEXT_WINDOW_EXCEEDED"],
+    ["Kiro API error: MONTHLY_REQUEST_COUNT exhausted", "QUOTA"],
+    ["Kiro API error: INSUFFICIENT_MODEL_CAPACITY", "SERVER"],
     ["Kiro API error: request window retry budget exhausted (USER_REQUEST_RATE_EXCEEDED)", "RATE_LIMIT"],
     ["Kiro credentials not set. Run `kiro-cli login`.", "AUTH"],
     ["Kiro API error: first token timeout after max retries", "TIMEOUT"],
-    ["Kiro API error: 500 Internal Server Error", "PROVIDER_ERROR"],
+    ["Kiro API error: 500 Internal Server Error", "UNKNOWN"],
   ])("falls back to the wording for an untyped %s", (message, code) => {
     expect(toLlmError(new Error(message)).code).toBe(code);
   });
@@ -55,6 +55,6 @@ describe("toLlmError", () => {
   });
 
   it("accepts a non-Error throw", () => {
-    expect(toLlmError("plain string").code).toBe("PROVIDER_ERROR");
+    expect(toLlmError("plain string").code).toBe("UNKNOWN");
   });
 });

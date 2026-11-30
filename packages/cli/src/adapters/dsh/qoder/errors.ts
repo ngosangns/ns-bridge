@@ -19,7 +19,7 @@ export function toLlmError(error: unknown): LlmError {
   if (error instanceof QoderAuthError) return new LlmError(message, "AUTH", options);
   // The model server's queue is full. The core does not retry it: the Harness
   // does. Its default retry policy retries RATE_LIMIT and SERVER and no other
-  // failure here, so OVERLOADED would end the turn. RATE_LIMIT also carries the
+  // failure here, so a code outside that set would end the turn. RATE_LIMIT also carries the
   // wait the server asked for.
   if (error instanceof QoderModelBusyError) {
     return new LlmError(message, "RATE_LIMIT", { ...options, providerRetryAfterMs: error.retryAfterMs });
@@ -27,6 +27,6 @@ export function toLlmError(error: unknown): LlmError {
   // Compaction-basic retries only on this code. A generic HTTP 500 stays a
   // provider error so a real outage is not compacted and sent again.
   if (isContextWindowExceededError(message)) return new LlmError(message, CONTEXT_WINDOW_EXCEEDED_CODE, options);
-  if (error instanceof QoderApiError) return new LlmError(message, "PROVIDER_ERROR", options);
-  return new LlmError(message || QODER_LOGIN_MESSAGE, "PROVIDER_ERROR", options);
+  if (error instanceof QoderApiError) return new LlmError(message, "UNKNOWN", options);
+  return new LlmError(message || QODER_LOGIN_MESSAGE, "UNKNOWN", options);
 }

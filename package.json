@@ -17,7 +17,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.14",
+    "@biomejs/biome": "2.6.9",
     "@ngosangns/ns-bridge": "workspace:*",
     "esbuild": "^0.28.2",
     "typescript": "^5.9.3",

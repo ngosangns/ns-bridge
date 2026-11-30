@@ -28,7 +28,7 @@ export function toLlmError(error: unknown): LlmError {
   const status = error instanceof DevinApiError ? error.status : undefined;
   const options = { cause, ...(status !== undefined ? { status } : {}) };
 
-  if (isDevinContextOverflowError(error)) return new LlmError(message, "CONTEXT_OVERFLOW", options);
+  if (isDevinContextOverflowError(error)) return new LlmError(message, "CONTEXT_WINDOW_EXCEEDED", options);
   if (isDevinRateLimitError(error)) {
     // The Harness waits exactly this long when it fits its backoff ceiling and
     // otherwise stops retrying, instead of spending every retry inside the window.
@@ -38,12 +38,12 @@ export function toLlmError(error: unknown): LlmError {
       ...(providerRetryAfterMs !== undefined ? { providerRetryAfterMs } : {}),
     });
   }
-  if (isDevinCapacityError(error)) return new LlmError(message, "OVERLOADED", options);
+  if (isDevinCapacityError(error)) return new LlmError(message, "SERVER", options);
   if (isDevinAuthError(error) || message.includes("credentials not set") || message.includes("No Devin session")) {
     return new LlmError(message, "AUTH", options);
   }
   if (message.includes("timeout") || message.includes("timed out")) {
     return new LlmError(message, "TIMEOUT", options);
   }
-  return new LlmError(message, "PROVIDER_ERROR", options);
+  return new LlmError(message, "UNKNOWN", options);
 }

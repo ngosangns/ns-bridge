@@ -15,7 +15,7 @@ import {
  * the routing decisions below read `status` and `reasonCode` rather than
  * re-parsing the message. The message text is host-facing wording, not a
  * contract: matching on it meant a reworded core silently misrouted every
- * failure to PROVIDER_ERROR, and the loop branches on `code` — a mislabelled
+ * failure to UNKNOWN, and the loop branches on `code` — a mislabelled
  * failure either retries forever or gives up on something transient.
  *
  * A few paths still throw a plain `Error` (a missing response body, an absent
@@ -33,13 +33,13 @@ export function toLlmError(error: unknown): LlmError {
   const options = { cause, ...(status !== undefined ? { status } : {}) };
 
   if (reasonCode === "MODEL_CONTEXT_WINDOW_EXCEEDED" || message.includes("context_length_exceeded")) {
-    return new LlmError(message, "CONTEXT_OVERFLOW", options);
+    return new LlmError(message, "CONTEXT_WINDOW_EXCEEDED", options);
   }
   if (reasonCode === KIRO_REASON_CODES.MONTHLY_REQUEST_COUNT || isNonRetryableBodyError(message)) {
-    return new LlmError(message, "QUOTA_EXCEEDED", options);
+    return new LlmError(message, "QUOTA", options);
   }
   if (reasonCode === KIRO_REASON_CODES.INSUFFICIENT_MODEL_CAPACITY || isCapacityError(message)) {
-    return new LlmError(message, "OVERLOADED", options);
+    return new LlmError(message, "SERVER", options);
   }
   if (
     reasonCode === KIRO_REASON_CODES.USER_REQUEST_RATE_EXCEEDED ||
@@ -52,5 +52,5 @@ export function toLlmError(error: unknown): LlmError {
     return new LlmError(message, "AUTH", options);
   }
   if (status === 504 || message.includes("timeout")) return new LlmError(message, "TIMEOUT", options);
-  return new LlmError(message, "PROVIDER_ERROR", options);
+  return new LlmError(message, "UNKNOWN", options);
 }

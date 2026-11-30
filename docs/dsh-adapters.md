@@ -74,7 +74,7 @@ dsh --profile <profile> "what changed in this repo?"
   dropped otherwise — the plugin does not require that service, so a text-only
   profile still boots.
 - Kiro's failure vocabulary is mapped onto the Harness routing codes
-  (`AUTH`, `RATE_LIMIT`, `OVERLOADED`, `QUOTA_EXCEEDED`, `CONTEXT_OVERFLOW`,
+  (`AUTH`, `RATE_LIMIT`, `SERVER`, `QUOTA`, `CONTEXT_WINDOW_EXCEEDED`,
   `TIMEOUT`), so the loop's retry policy sees a classified failure rather than
   provider prose.
 - A degenerate response is retried inside the adapter only while nothing has

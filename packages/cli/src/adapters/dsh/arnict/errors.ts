@@ -22,8 +22,8 @@ export function toLlmError(error: unknown): LlmError {
   // The Harness compacts and retries only on this code. Arnict's proxy refuses
   // an oversized prompt with 413, and the shared classifier recognizes the same
   // refusal reworded in the body of another status; leaving either as
-  // PROVIDER_ERROR is what makes an oversized turn fail instead of compacting.
+  // UNKNOWN is what makes an oversized turn fail instead of compacting.
   if (status === 413 || isContextWindowExceededError(message))
     return new LlmError(message, CONTEXT_WINDOW_EXCEEDED_CODE, options);
-  return new LlmError(message, "PROVIDER_ERROR", options);
+  return new LlmError(message, "UNKNOWN", options);
 }

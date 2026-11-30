@@ -28,7 +28,7 @@ describe("toLlmError", () => {
     [new GrokApiError("Grok responses error (401): unauthorized", 401), "AUTH"],
     [new GrokApiError("Grok responses error (403): forbidden", 403), "AUTH"],
     [new GrokApiError("Grok responses error (429): slow down", 429), "RATE_LIMIT"],
-    [new GrokApiError("Grok responses error (500): boom", 500), "PROVIDER_ERROR"],
+    [new GrokApiError("Grok responses error (500): boom", 500), "UNKNOWN"],
   ])("classifies a typed core failure (%#)", (error, code) => {
     expect(toLlmError(error).code).toBe(code);
   });
@@ -40,6 +40,6 @@ describe("toLlmError", () => {
   });
 
   it("accepts a non-Error throw", () => {
-    expect(toLlmError("plain string").code).toBe("PROVIDER_ERROR");
+    expect(toLlmError("plain string").code).toBe("UNKNOWN");
   });
 });

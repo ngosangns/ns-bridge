@@ -20,7 +20,7 @@ describe("toLlmError", () => {
 
   it("leaves the model server's generic HTTP 500 as a provider error", () => {
     const error = new QoderApiError('Qoder model server returned HTTP 500: {"error":"internal server error"}');
-    expect(toLlmError(error).code).toBe("PROVIDER_ERROR");
+    expect(toLlmError(error).code).toBe("UNKNOWN");
   });
 
   it("classifies a busy model as a rate limit the Harness retries, and keeps the wait the server asked for", () => {
