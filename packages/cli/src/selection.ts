@@ -1,9 +1,9 @@
 /**
- * Which of kiro, devin, grok, and arnict a host registers.
+ * Which of kiro, devin, grok, arnict, and qoder a host registers.
  *
  * The file is the durable switch `ns-bridge providers` writes. Environment
  * lists still win, so a one-off shell override does not need a rewrite.
- * Absent file: kiro, devin, grok, and arnict on.
+ * Absent file: all five on.
  */
 
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -79,6 +79,14 @@ export function resolveSelection(file: Partial<ProviderSelection>, env: Selectio
     selection[provider] = (base || enable?.[provider] === true) && deny?.[provider] !== true;
   }
   return selection;
+}
+
+/** What a host registers: the file the CLI writes, then the environment lists. */
+export function resolveProviderSelection(
+  env: NodeJS.ProcessEnv = process.env,
+  file: Partial<ProviderSelection> = readSelectionFile(selectionPath(env)),
+): ProviderSelection {
+  return resolveSelection(file, env);
 }
 
 /**

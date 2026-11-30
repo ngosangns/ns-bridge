@@ -4,7 +4,7 @@ Status: shipped. The build landed smaller than this sketch.
 `packages/dsh-usage-panel/quota.js`, `index.js` and `client.js` are the code of
 record; read them for the shape that exists today. Sections 1, 3 and 6 describe a
 wider shape that was not built: one flat `quota` object per vendor row, not
-`QuotaRow[]`, and the type stays a host-side typedef, not `ns-bridge-core`. Section
+`QuotaRow[]`, and the type stays a host-side typedef, not the bridge (`src/bridge`). Section
 7 is answered: the gateway awaits an async `@Remote` method, so the panel is async.
 Sections 2, 4 and 5 shipped as written.
 
@@ -22,9 +22,9 @@ Devin, and Qoder expose account quota. Grok does not.
 | Payload has `vendors[]` rows of ledger credits plus `limit`, `limitSource`, `remainingCredits`, `overLimit` | `index.js` `buildSummary` |
 | Precedence today is file > env, in one function | `index.js` `limitFor` |
 | Client rejects a payload whose `schemaVersion !== CLIENT_SCHEMA` | `client.js` |
-| `fetchKiroUsage` returns `{ summary, subscriptionTitle, usageBuckets[], resetAt, manageUrl }`, throws on bad credentials | `packages/kiro-core/src/usage.ts` |
+| `fetchKiroUsage` returns `{ summary, subscriptionTitle, usageBuckets[], resetAt, manageUrl }`, throws on bad credentials | `packages/cli/src/vendors/kiro/usage.ts` |
 | Kiro bucket unit is the vendor string `INVOCATIONS`, reset is an ISO string | live call, 2026-11-11 |
-| `fetchDevinUsage` never throws, returns `null` with no token, and already returns normalized rows | `packages/devin-core/src/usage.ts` |
+| `fetchDevinUsage` never throws, returns `null` with no token, and already returns normalized rows | `packages/cli/src/vendors/devin/usage.ts` |
 | Devin row ids look like `devin:credits:prompt`, `window: monthly|daily|weekly`, `unit: credits|percent|unknown`, `resetsAt` epoch ms | live call, 2026-11-11 |
 | Panel declares no `dependencies`; workspace cores do not resolve from it today | probe from `packages/dsh-usage-panel` |
 
@@ -35,8 +35,8 @@ about 2.3 s cold and under 0.6 s warm.
 
 ## 1. The quota row
 
-One shape, defined once in `ns-bridge-core/types.ts`, because two adapters consume it.
-It is the shape `ns-devin-core` already publishes, widened with the two things Kiro
+One shape, defined once in `src/bridge/types.ts`, because two adapters consume it.
+It is the shape the Devin core (`src/vendors/devin`) already publishes, widened with the two things Kiro
 needs.
 
 ```
@@ -201,13 +201,13 @@ precedence at all.
 
 | File | Change |
 | --- | --- |
-| `packages/bridge-core/src/types.ts` | `QuotaRow`, `QuotaVendor`, `QuotaUnit`, `QuotaWindow`, `QuotaStatus`. Types only, so one neutral vocabulary |
-| `packages/kiro-core/src/usage.ts` | add `rows: QuotaRow[]` to `KiroProviderUsage` (normalise buckets: unit map, epoch MS, `usedFraction`); add an `AbortSignal` option; add `resolveFreshKiroCredentials()` holding the expire-then-refresh sequence |
-| `packages/devin-core/src/usage.ts` | no shape change; export a small `toQuotaRows()` if the row type moves |
-| `packages/dsh-llm-kiro/src/index.ts` | call `resolveFreshKiroCredentials()`, delete the duplicated sequence |
+| `packages/cli/src/bridge/types.ts` | `QuotaRow`, `QuotaVendor`, `QuotaUnit`, `QuotaWindow`, `QuotaStatus`. Types only, so one neutral vocabulary |
+| `packages/cli/src/vendors/kiro/usage.ts` | add `rows: QuotaRow[]` to `KiroProviderUsage` (normalise buckets: unit map, epoch MS, `usedFraction`); add an `AbortSignal` option; add `resolveFreshKiroCredentials()` holding the expire-then-refresh sequence |
+| `packages/cli/src/vendors/devin/usage.ts` | no shape change; export a small `toQuotaRows()` if the row type moves |
+| `packages/cli/src/adapters/dsh/kiro/index.ts` | call `resolveFreshKiroCredentials()`, delete the duplicated sequence |
 | `packages/dsh-usage-panel/quota.js` | new, host-only. Exports `getVendorQuotas({ force, deadlineMs, sources })`, `resolveLimit(...)`, `clearQuotaCache()`. `sources` is the injection seam for tests |
 | `packages/dsh-usage-panel/index.js` | `getUsageSummary()` becomes async; attach `quota`; vendor set gains quota keys; `limitFor` becomes `resolveLimit` |
-| `packages/dsh-usage-panel/package.json` | add `dependencies`: `ns-kiro-core`, `ns-devin-core`, `ns-bridge-core`, all `workspace:*`, then `pnpm install`. Without the links the panel cannot import a core today. `--preserve-symlinks-main` affects the entry only, so `index.js` resolves from its real path, which is how `dsh-llm-kiro` already works |
+| `packages/dsh-usage-panel/quota.js` | the panel loads `packages/cli/dist/usage-quota-entry.js` (built by `scripts/build.mjs`) for the two core readers. It resolves the real path of the symlinked panel first, so the profile install keeps working. `test-plugin.mjs` fails when that import cannot run |
 | `packages/dsh-usage-panel/client.js` | `LimitRow` draws `quota.rows` with `MeterBar` when present, the marker tick as a new optional `markerRatio` prop, `status !== 'ok'` as one text line, `primaryRowId` as the headline bar |
 | `packages/dsh-usage-panel/locale/en.json`, `vi.json`, plus the inline `zh` table in `client.js` | `limit.provider`, `quota.window.*`, `quota.status.*`, `quota.reset`, `quota.stale`, `quota.checking`, `quota.marker`, `quota.localLedger` |
 | `packages/dsh-usage-panel/test-plugin.mjs` | resolution guard for the three cores; new quota section on injected fakes (precedence, marker rules, JSON safety, per-vendor isolation); refresh of sections 6, 8, 9; `schemaVersion` assertion to 3 |

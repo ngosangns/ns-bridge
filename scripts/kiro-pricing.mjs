@@ -26,7 +26,7 @@ import { pathToFileURL } from "node:url";
 
 const ROOT = join(import.meta.dirname, "..");
 const { KIRO_CREDIT_RATES, KIRO_UNCAPPED_MODELS, deriveKiroCacheFromCredits, KIRO_MIN_PROMPT_TOKENS } = await import(
-  pathToFileURL(join(ROOT, "packages/kiro-core/src/cache-from-credits.ts")).href
+  pathToFileURL(join(ROOT, "packages/cli/src/vendors/kiro/cache-from-credits.ts")).href
 );
 
 /** Share of a modeled model's turns the constants may refuse before the script calls it drift. */

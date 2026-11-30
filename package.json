@@ -27,5 +27,5 @@
     "node": ">=22"
   },
   "packageManager": "pnpm@11.23.0",
-  "description": "Model providers (Kiro, Devin, Grok) for coding agents: Pi, oh-my-pi (OMP) and the DeepSeek Harness."
+  "description": "Model providers (Kiro, Devin, Grok, Arnict, Qoder) for coding agents: Pi, oh-my-pi (OMP) and the DeepSeek Harness."
 }

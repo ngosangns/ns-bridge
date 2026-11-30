@@ -7,7 +7,7 @@ tasks:
       - pnpm lint
       - pnpm -r build
       - pnpm -r check
-      - pnpm -r self-check
+      - pnpm -r --if-present self-check
       - pnpm test
 
   hooks:

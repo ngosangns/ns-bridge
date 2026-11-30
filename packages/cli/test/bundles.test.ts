@@ -207,21 +207,22 @@ describe("generated manifests", () => {
     expect(omp.omp.extensions).toEqual(["./dist/index.js"]);
   });
 
-  it("keeps each DSH bundle's name, version, and peers from its source package", () => {
+  it("names each DSH bundle after its provider and carries the peers dsh resolves", () => {
+    const cli = JSON.parse(readFileSync(join(cliRoot, "package.json"), "utf8")) as {
+      version: string;
+      hostPeers: { dsh: { peerDependencies: Record<string, string> } };
+    };
     for (const provider of PROVIDERS) {
-      const source = JSON.parse(readFileSync(join(cliRoot, "..", `dsh-llm-${provider}`, "package.json"), "utf8")) as {
-        name: string;
-        version: string;
-      };
       const manifest = manifestOf(join("dsh", provider)) as {
         name: string;
         version: string;
         exports: Record<string, unknown>;
         peerDependencies: Record<string, string>;
       };
-      expect(manifest.name).toBe(source.name);
-      expect(manifest.version).toBe(source.version);
+      expect(manifest.name).toBe(`ns-dsh-llm-${provider}`);
+      expect(manifest.version).toBe(cli.version);
       expect(manifest.exports["."]).toEqual({ default: "./dist/index.js" });
+      expect(manifest.peerDependencies).toEqual(cli.hostPeers.dsh.peerDependencies);
       expect(Object.keys(manifest.peerDependencies)).toContain("@deepseek-ai/dsh-llm");
     }
   });

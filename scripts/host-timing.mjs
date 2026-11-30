@@ -355,8 +355,8 @@ process.stdout.write(JSON.stringify({
 }
 
 function runDshOnce(dir, name) {
-  const devinHref = pathToFileURL(join(ROOT, "packages/dsh-llm-devin/dist/index.js")).href;
-  const kiroHref = pathToFileURL(join(ROOT, "packages/dsh-llm-kiro/dist/index.js")).href;
+  const devinHref = pathToFileURL(join(ROOT, "packages/cli/dist/adapters/dsh/devin/index.js")).href;
+  const kiroHref = pathToFileURL(join(ROOT, "packages/cli/dist/adapters/dsh/kiro/index.js")).href;
   const file = join(dir, `${name}.mjs`);
   writeFileSync(file, dshChildSource(devinHref, kiroHref));
   return new Promise((resolve) => {

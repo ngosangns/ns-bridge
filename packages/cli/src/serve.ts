@@ -6,7 +6,7 @@
  */
 
 import type { Server } from "node:http";
-import type { AnthropicBackend } from "ns-bridge-core/anthropic";
+import type { AnthropicBackend } from "./bridge/anthropic/index.js";
 import { ensureZcodeServeConfig, zcodeConfigPath } from "./zcode-config.js";
 
 export type ServeVendor = "kiro" | "devin" | "grok" | "arnict";

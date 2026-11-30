@@ -5,23 +5,25 @@ project is and how to install/use it, see [README.md](README.md).
 
 ## Layout
 
-pnpm workspace. Sixteen packages under `packages/`. Only `@ngosangns/ns-bridge` is publishable; every other package is `private` and exists as a build input to it, because the CLI bundles each host extension that gets installed.
+pnpm workspace with one publishable package, `@ngosangns/ns-bridge` (`packages/cli`). The vendor cores, the host bridge, and the host adapters are folders inside it, layered by import direction. `packages/dsh-usage-panel` is a plain JavaScript DSH plugin that ships outside the npm package.
 
-This repository was assembled from `ns-kiro-provider` (renamed to this one), `ns-pi-provider`, `ns-omp-provider`, and `ns-devin-provider` (archived, each pointing here).
+This repository was assembled from `ns-kiro-provider` (renamed to this one), `ns-pi-provider`, `ns-omp-provider`, and `ns-devin-provider`. Their npm releases are deprecated. Their code lives here, under `packages/cli/src`.
 
-| Layer | Package | Owns |
+| Layer | Folder (`packages/cli/src/…`) | Owns |
 | --- | --- | --- |
-| shared | [`ns-core-utils`](packages/core-utils) | Plumbing every vendor core needs and none owns: retry-header parsing, exponential backoff, abort-aware delay, and the atomic JSON cache read/write. Dependency-free and host-free, so a core can depend on it without gaining a host coupling |
-| shared | [`ns-bridge-core`](packages/bridge-core) | The neutral vocabulary (`Bridge*` messages, tools, stream events, usage, effort) and one bridge per host family: `./pi` (Pi and OMP) and `./dsh` (DeepSeek Harness, including the `createDshLlmAdapter` factory every Harness adapter is built from) |
-| vendor core | [`ns-kiro-core`](packages/kiro-core) | The Kiro protocol in this process: AWS event-stream, request building, response assembly, the retry ladder, tokenizer, login, local credential stores (kiro-cli, Kiro IDE) and their selection, the model-catalog cache, profile caches, error vocabulary, and host login/model helpers (`host-auth.ts`, `host-model.ts`) |
-| vendor core | [`ns-devin-core`](packages/devin-core) | The Devin protocol in this process: Cascade over Connect/protobuf, PKCE login, credentials files, the model catalog cache, usage, error vocabulary, and request/result conversion |
-| vendor core | [`ns-grok-core`](packages/grok-core) | The Grok Responses API in this process: request building, SSE parsing, stream assembly, usage, the CLI login session and its refresh, error vocabulary, the model catalog contract, and — under `./cli` — locating the Grok CLI and reading its model list |
-| vendor core | [`ns-arnict-core`](packages/arnict-core) | The Arnict protocol in this process: OpenAI chat completions over SSE, API key auth (env or key file), the model catalog with published rates, and USD cost in the usage ledger as credits with `creditUnit` "USD" |
-| vendor core | [`ns-qoder-core`](packages/qoder-core) | Qoder's model-server wire (OpenAI-style SSE) in this process: request building with the `business` metadata gate, tolerant SSE framing, stream reduction, usage, the qodercli credential store decrypted with a vendored wasm, the signed `models.list` call with the qodercli model cache and a bootstrap list as fallbacks, and the center quota endpoints |
-| host adapter | [`@ngosangns/ns-pi-provider`](packages/pi-provider) | Pi: `kiro`, `devin`, `grok`, `arnict`, and `qoder` over the cores via `ns-bridge-core/pi`. Grok streams through the Responses API; the CLI is only consulted for its model list |
-| host adapter | [`ns-omp-provider`](packages/omp-provider) | OMP: bundles the Pi adapter's Kiro, Arnict, and Qoder registrations behind an OMP-compat layer; no `devin` or `grok` (OMP has native `devin`, `xai`, `xai-oauth`) |
-| host adapter | [`ns-dsh-llm-kiro`](packages/dsh-llm-kiro), [`ns-dsh-llm-devin`](packages/dsh-llm-devin), [`ns-dsh-llm-grok`](packages/dsh-llm-grok), [`ns-dsh-llm-arnict`](packages/dsh-llm-arnict), [`ns-dsh-llm-qoder`](packages/dsh-llm-qoder) | Harness `LlmAdapter`s over the cores via `ns-bridge-core/dsh`. Each is a vendor spec plus its error vocabulary; the adapter skeleton is `createDshLlmAdapter` |
-| cli | [`@ngosangns/ns-bridge`](packages/cli) | `ns-bridge`: the only package this repo publishes. Builds the host extensions into `dist/hosts/**`, registers them with Pi, OMP, and DSH, and refreshes model catalogs outside the host process |
+| shared | `util/` | Plumbing every vendor core needs and none owns: retry-header parsing, exponential backoff, abort-aware delay, the atomic JSON cache read/write, and the usage ledger. Dependency-free and host-free |
+| shared | `bridge/` | The neutral vocabulary (`Bridge*` messages, tools, stream events, usage, effort) and one bridge per host family: `bridge/pi` (Pi and OMP), `bridge/dsh` (DeepSeek Harness, including the `createDshLlmAdapter` factory every Harness adapter is built from), and `bridge/anthropic` (the local ZCode server) |
+| vendor core | `vendors/kiro/` | The Kiro protocol in this process: AWS event-stream, request building, response assembly, the retry ladder, tokenizer, login, local credential stores (kiro-cli, Kiro IDE) and their selection, the model-catalog cache, profile caches, error vocabulary, and host login/model helpers (`host-auth.ts`, `host-model.ts`) |
+| vendor core | `vendors/devin/` | The Devin protocol in this process: Cascade over Connect/protobuf, PKCE login, credentials files, the model catalog cache, usage, error vocabulary, and request/result conversion |
+| vendor core | `vendors/grok/` | The Grok Responses API in this process: request building, SSE parsing, stream assembly, usage, the CLI login session and its refresh, error vocabulary, the model catalog contract, and — under `cli/` — locating the Grok CLI and reading its model list |
+| vendor core | `vendors/arnict/` | The Arnict protocol in this process: OpenAI chat completions over SSE, API key auth (env or key file), the model catalog with published rates, and USD cost in the usage ledger as credits with `creditUnit` "USD" |
+| vendor core | `vendors/qoder/` | Qoder's model-server wire (OpenAI-style SSE) in this process: request building with the `business` metadata gate, tolerant SSE framing, stream reduction, usage, the qodercli credential store decrypted with a vendored wasm, the signed `models.list` call with the qodercli model cache and a bootstrap list as fallbacks, and the center quota endpoints |
+| host adapter | `adapters/pi/` | Pi: `kiro`, `devin`, `grok`, `arnict`, and `qoder` over the cores via `bridge/pi`. Grok streams through the Responses API; the CLI is only consulted for its model list |
+| host adapter | `adapters/omp/` | OMP: bundles the Pi adapter's Kiro, Arnict, and Qoder registrations behind an OMP-compat layer; no `devin` or `grok` (OMP has native `devin`, `xai`, `xai-oauth`) |
+| host adapter | `adapters/dsh/<vendor>/` | Harness `LlmAdapter`s over the cores via `bridge/dsh`. Each is a vendor spec plus its error vocabulary; the adapter skeleton is `createDshLlmAdapter` |
+| cli | `*.ts`, `host-entry/` | `ns-bridge`: builds the host extensions into `dist/hosts/**`, registers them with Pi, OMP, and DSH, and refreshes model catalogs outside the host process |
+
+Tests mirror the source tree under `packages/cli/test/`. One `tsconfig.json` typechecks source and tests together. `vitest.config.ts` at the root splits the suites into projects (`kiro`, `devin`, `qoder`, `pi`, `omp`, `cli`, …) so each keeps its own HOME isolation.
 
 Pi, OMP, and DSH read the catalog files while they run. They do not refresh those files. `ns-bridge models refresh` writes them.
 
@@ -32,18 +34,18 @@ and serve entries, then one prebuilt extension per host under `dist/hosts/`:
 
 | Path | Manifest name | Built from |
 | --- | --- | --- |
-| `dist/hosts/pi` | `@ngosangns/ns-pi-provider` | `pi-provider/index.ts`, with `@earendil-works/*` external (Pi serves them in-process) |
-| `dist/hosts/omp` | `ns-omp-provider` | `omp-provider/src/index.ts`, `@oh-my-pi/*` external, `@earendil-works/*` aliased to `omp-provider/src/compat` by `scripts/pi-compat-plugin.mjs` |
-| `dist/hosts/dsh/<vendor>` | `ns-dsh-llm-<vendor>` | each `dsh-llm-<vendor>`; `@deepseek-ai/{cordis,dsh-attachment,dsh-credentials,dsh-llm}` external and `schemastery` bundled |
+| `dist/hosts/pi` | `@ngosangns/ns-pi-provider` | `src/adapters/pi/index.ts`, with `@earendil-works/*` external (Pi serves them in-process) |
+| `dist/hosts/omp` | `ns-omp-provider` | `src/adapters/omp/index.ts`, `@oh-my-pi/*` external, `@earendil-works/*` aliased to `src/adapters/omp/compat` by `scripts/pi-compat-plugin.mjs` |
+| `dist/hosts/dsh/<vendor>` | `ns-dsh-llm-<vendor>` | `src/adapters/dsh/<vendor>`; `@deepseek-ai/{cordis,dsh-attachment,dsh-credentials,dsh-llm}` external and `schemastery` bundled |
 
 The generated `package.json` beside each bundle carries the host's discovery
-key (`pi.extensions` / `omp.extensions`), the peer ranges DSH needs, and no
-dependencies. `@smithy/*` and `js-tiktoken`
+key (`pi.extensions` / `omp.extensions`), the peer ranges the host serves (the
+`hostPeers` block in `packages/cli/package.json`), and no dependencies. `@smithy/*` and `js-tiktoken`
 stay external everywhere: the Smithy/tiktoken stack loads lazily on Kiro
 requests. They are runtime dependencies of the CLI package, so they resolve
-from beside the bundle. qoder-core's auth wasm is not bundled — the build
-copies `vendor/qoder-auth.wasm` next to every bundle, where `store.ts`
-resolves it (`../vendor/`).
+from beside the bundle. The Qoder auth wasm (`src/vendors/qoder/qoder-auth.wasm`)
+is not bundled — the build copies it to `vendor/qoder-auth.wasm` next to every
+bundle, where `store.ts` resolves it (`../vendor/`).
 
 Build guards fail the build rather than the host: an external outside the
 allow-list, a Pi module left in the OMP bundle, or a DSH bundle without its
@@ -84,37 +86,36 @@ thresholds, request user-agent strings, and Arnict's rates and windows.
 ### Where a change goes
 
 - **Wire protocol** (request shape, streaming, retries, credentials, catalog) →
-  the vendor core. Never in an adapter: three hosts would each need the fix.
-- **Host translation** (a host's message or event shape) → `ns-bridge-core`,
+  the vendor core (`vendors/<vendor>`). Never in an adapter: three hosts would each need the fix.
+- **Host translation** (a host's message or event shape) → `bridge/`,
   once per host family. Typed structurally (`PiContextLike`, …) so one bridge
   serves both Pi and OMP without importing either.
 - **Host adapters** register with the host and wire a core to a bridge. If two
   adapters grow the same logic, move it down a layer. The Harness adapters take
   this literally: they are `createDshLlmAdapter` specs, not classes.
-- Dependencies point down only: adapters → cores + bridge, cores → `ns-core-utils`.
+- Dependencies point down only: adapters → cores + bridge, cores → `util/`.
   The cores emit the bridge vocabulary *structurally* and do not import
-  `ns-bridge-core`; `ns-bridge-core` imports no core at runtime (only its tests
-  do). `toBridgeEffort` lives at the package root because both host bridges use it.
+  `bridge/`; `bridge/` imports no core at runtime (only its tests do). `toBridgeEffort` lives at the package root because both host bridges use it.
 
 ### In-process engines
 
 Kiro, Devin, and Grok all run in the Node process that loaded the host adapter.
 `streamKiro`, `streamDevin`, and `streamGrok` yield `BridgeStreamEvent`s.
-`streamToPi` and `streamToDsh` in `ns-bridge-core` turn those events into the
+`streamToPi` and `streamToDsh` in `bridge/` turn those events into the
 host's stream.
 
 | Path | Owns |
 | --- | --- |
-| `packages/kiro-core/src` | Kiro: `generateAssistantResponse` over AWS event-stream, the retry ladder, catalog, usage, token refresh, API-key login |
-| `packages/devin-core/src` | Devin: Cascade over Connect/protobuf, model discovery, usage, PKCE login |
-| `packages/grok-core/src` | Grok: the Responses API over SSE, usage, the CLI login session and its refresh |
-| `packages/grok-core/src/cli` | Grok: locating the CLI binary and reading `grok models` |
-| `packages/core-utils/src` | Retry headers, backoff, abort-aware delay, atomic JSON cache |
-| `packages/bridge-core/src/types.ts` | The vocabulary every engine emits and every host bridge consumes |
-| `packages/bridge-core/src/pi`, `packages/bridge-core/src/dsh` | Host translation; `dsh/adapter.ts` is the shared Harness adapter factory |
+| `packages/cli/src/vendors/kiro` | Kiro: `generateAssistantResponse` over AWS event-stream, the retry ladder, catalog, usage, token refresh, API-key login |
+| `packages/cli/src/vendors/devin` | Devin: Cascade over Connect/protobuf, model discovery, usage, PKCE login |
+| `packages/cli/src/vendors/grok` | Grok: the Responses API over SSE, usage, the CLI login session and its refresh |
+| `packages/cli/src/vendors/grok/cli` | Grok: locating the CLI binary and reading `grok models` |
+| `packages/cli/src/util` | Retry headers, backoff, abort-aware delay, atomic JSON cache |
+| `packages/cli/src/bridge/types.ts` | The vocabulary every engine emits and every host bridge consumes |
+| `packages/cli/src/bridge/pi`, `packages/cli/src/bridge/dsh` | Host translation; `dsh/adapter.ts` is the shared Harness adapter factory |
 
 Grok has one streaming path, the Responses API, and it never spawns the CLI.
-`packages/pi-provider/src/grok` only turns the CLI's model list into Pi's
+`packages/cli/src/adapters/pi/grok` only turns the CLI's model list into Pi's
 provider models and registers the provider. The `host`, `acp`, and `jsonl`
 modes, which each spawned a `grok` process per turn, are gone.
 
@@ -125,7 +126,7 @@ no-request shortcut: Devin issues no refresh token.
 ### The usage ledger
 
 Every `streamKiro`, `streamDevin`, `streamGrok`, and `streamArnict` call is wrapped by `recordUsage` in
-`packages/core-utils/src/usage-ledger.ts`. When the stream ends it appends one line to
+`packages/cli/src/util/usage-ledger.ts`. When the stream ends it appends one line to
 `~/.ns-bridge/usage/<day>/<vendor>/<session>.jsonl`. It sits in the core, so Pi, OMP, and
 DSH all get it and an adapter does nothing but name its host (`setUsageHost`; the first
 caller wins, so `ns-omp-provider` keeps `omp` even though it bundles the Pi adapter).
@@ -179,6 +180,16 @@ profile resolution. Precedence is `KIRO_PROFILE_ARN`, then the pin, then kiro-cl
 discovery. The Kiro catalog cache (`~/.ns-kiro-provider-models-cache.json`) keeps a per-profile
 `profiles` map keyed by a hash of the ARN.
 
+### Kiro accounts
+
+`ns-bridge kiro account add <name>` snapshots the kiro-cli store (`auth_kv` rows plus the
+`api.codewhisperer.profile`, `auth.idc.start-url`, and `auth.idc.region` state rows) into
+`~/.ns-bridge/kiro-accounts/<name>.json` (mode 0600). `use <name>` writes the snapshot back into the
+store in one transaction, so every host follows on its next request. Before swapping, it saves the
+outgoing login into the active snapshot (`~/.ns-bridge/kiro-account.json`), because a refresh rotates
+tokens inside the store. A login with no active snapshot needs `--force`. `use` also drops the profile
+pin. Logic lives in `packages/cli/src/vendors/kiro/accounts.ts`.
+
 ### The `kiro` provider id in OMP
 
 The bundled `ns-omp-provider` owns `kiro` in OMP. `ns-bridge install omp` and
@@ -206,23 +217,23 @@ a warm turn costs ~0.5 credits at 150K against ~2.3–2.55 extrapolated at 850K,
 so a session compacting at 150K costs ~2.6–2.9x less, and Anthropic's own
 server-side compaction defaults to the same trigger. The numbers and their
 sources sit on `KIRO_CLAUDE_COMPACTION_TARGET` in
-`packages/kiro-core/src/long-context.ts`.
+`packages/cli/src/vendors/kiro/long-context.ts`.
 
 To run a Claude model on the full 1M window, opt in from OMP with
 `extendedContext` or a `compaction.modelThresholds` entry past the standard
 window. Shrinking the registered window never shrinks request time:
-`packages/kiro-core/src/host-model.ts` keeps Kiro's real window, so ledger and
+`packages/cli/src/vendors/kiro/host-model.ts` keeps Kiro's real window, so ledger and
 credit math stay right.
 
 ### Compaction thresholds for Arnict models
 
 Every `zai/glm-5.3*` id registers the 400,000-token standard window
-(`ARNICT_GLM_STANDARD_CONTEXT_WINDOW` in `packages/arnict-core/src/catalog.ts`),
+(`ARNICT_GLM_STANDARD_CONTEXT_WINDOW` in `packages/cli/src/vendors/arnict/catalog.ts`),
 so Pi, DSH, and ZCode compact at 383,616 = 400,000 − 16,384. OMP derives its
 threshold from the window itself (`max(floor(0.15·W), 16384)`), so
 `ns-omp-provider` re-registers the rows at 451,312 — the smallest window whose
 15% rule lands on 383,616 (`ompWindowForThreshold` in
-`packages/omp-provider/src/adapter.ts`). The native 1,048,576 window Arnict
+`packages/cli/src/adapters/omp/adapter.ts`). The native 1,048,576 window Arnict
 serves stays on `maxContextWindow`/`nativeContextWindow` for requests and the
 ledger.
 
@@ -234,22 +245,22 @@ cached context is $0.0192 at 383,616 tokens against $0.0516 at 1,032,192,
 about 2.7x per session. The facts and their sources sit on the doc comment of
 `ARNICT_GLM_STANDARD_CONTEXT_WINDOW`.
 
-### Inside ns-kiro-core
+### Inside the Kiro core (`vendors/kiro`)
 
 The wire protocol and the per-process state both live in this package.
 
 | Module | Owns |
 | --- | --- |
-| [`request-builder.ts`](packages/kiro-core/src/request-builder.ts), [`response-stream.ts`](packages/kiro-core/src/response-stream.ts), [`response-assembler.ts`](packages/kiro-core/src/response-assembler.ts), [`event-parser.ts`](packages/kiro-core/src/event-parser.ts), [`retry.ts`](packages/kiro-core/src/retry.ts), [`transport.ts`](packages/kiro-core/src/transport.ts) | Request building, AWS event-stream framing, response assembly, the retry ladder |
-| [`tokenizer.ts`](packages/kiro-core/src/tokenizer.ts), [`thinking-parser.ts`](packages/kiro-core/src/thinking-parser.ts), and the tool parsers | Token counts (`js-tiktoken` `cl100k_base`), thinking tags, tool-call recovery |
-| [`kiro-cli.ts`](packages/kiro-core/src/kiro-cli.ts), [`kiro-ide.ts`](packages/kiro-core/src/kiro-ide.ts) | The local credential stores — kiro-cli's SQLite DB and the Kiro IDE's credentials file — and which one a machine resolves (`KIRO_AUTH_SOURCE`) |
-| [`oauth.ts`](packages/kiro-core/src/oauth.ts) | Credential resolution, token refresh, and API-key login (`loginKiroWithApiKey` calls GetProfile) |
-| [`http.ts`](packages/kiro-core/src/http.ts) | The one HTTP seam, and the User-Agent each endpoint family expects |
-| [`credential-rotation.ts`](packages/kiro-core/src/credential-rotation.ts) | What a rejected credential is replaced with: re-read the kiro-cli store, refresh only if it still holds the rejected token |
-| [`management.ts`](packages/kiro-core/src/management.ts) | Profile-ARN and profile-region caches for this process |
-| [`models.ts`](packages/kiro-core/src/models.ts), [`effort.ts`](packages/kiro-core/src/effort.ts) | The bootstrap catalog, the on-disk management cache, effort ladders |
-| [`stream.ts`](packages/kiro-core/src/stream.ts) | `streamKiro`: resolve the model and profile, stream one turn, apply the cache-read estimate |
-| [`cache-estimator.ts`](packages/kiro-core/src/cache-estimator.ts), [`usage.ts`](packages/kiro-core/src/usage.ts) | Cross-turn cache-read estimation and `fetchKiroUsage` |
+| [`request-builder.ts`](packages/cli/src/vendors/kiro/request-builder.ts), [`response-stream.ts`](packages/cli/src/vendors/kiro/response-stream.ts), [`response-assembler.ts`](packages/cli/src/vendors/kiro/response-assembler.ts), [`event-parser.ts`](packages/cli/src/vendors/kiro/event-parser.ts), [`retry.ts`](packages/cli/src/vendors/kiro/retry.ts), [`transport.ts`](packages/cli/src/vendors/kiro/transport.ts) | Request building, AWS event-stream framing, response assembly, the retry ladder |
+| [`tokenizer.ts`](packages/cli/src/vendors/kiro/tokenizer.ts), [`thinking-parser.ts`](packages/cli/src/vendors/kiro/thinking-parser.ts), and the tool parsers | Token counts (`js-tiktoken` `cl100k_base`), thinking tags, tool-call recovery |
+| [`kiro-cli.ts`](packages/cli/src/vendors/kiro/kiro-cli.ts), [`kiro-ide.ts`](packages/cli/src/vendors/kiro/kiro-ide.ts) | The local credential stores — kiro-cli's SQLite DB and the Kiro IDE's credentials file — and which one a machine resolves (`KIRO_AUTH_SOURCE`) |
+| [`oauth.ts`](packages/cli/src/vendors/kiro/oauth.ts) | Credential resolution, token refresh, and API-key login (`loginKiroWithApiKey` calls GetProfile) |
+| [`http.ts`](packages/cli/src/vendors/kiro/http.ts) | The one HTTP seam, and the User-Agent each endpoint family expects |
+| [`credential-rotation.ts`](packages/cli/src/vendors/kiro/credential-rotation.ts) | What a rejected credential is replaced with: re-read the kiro-cli store, refresh only if it still holds the rejected token |
+| [`management.ts`](packages/cli/src/vendors/kiro/management.ts) | Profile-ARN and profile-region caches for this process |
+| [`models.ts`](packages/cli/src/vendors/kiro/models.ts), [`effort.ts`](packages/cli/src/vendors/kiro/effort.ts) | The bootstrap catalog, the on-disk management cache, effort ladders |
+| [`stream.ts`](packages/cli/src/vendors/kiro/stream.ts) | `streamKiro`: resolve the model and profile, stream one turn, apply the cache-read estimate |
+| [`cache-estimator.ts`](packages/cli/src/vendors/kiro/cache-estimator.ts), [`usage.ts`](packages/cli/src/vendors/kiro/usage.ts) | Cross-turn cache-read estimation and `fetchKiroUsage` |
 
 ## ZCode
 
@@ -258,7 +269,7 @@ at kiro, devin, and grok without a host adapter.
 
 | Piece | Owns |
 | --- | --- |
-| [`packages/bridge-core/src/anthropic/`](packages/bridge-core/src/anthropic) | The translation the local server needs: `request.ts` reads the Anthropic Messages body into a bridge request (`toBridgeRequest`), `stream.ts` writes the reply as SSE or one message (`toAnthropicSse`, `collectAnthropicMessage`), `server.ts` is the HTTP server — one mount per vendor as the first path segment, `x-api-key`/Bearer token on every route but `/healthz` |
+| [`packages/cli/src/bridge/anthropic/`](packages/cli/src/bridge/anthropic) | The translation the local server needs: `request.ts` reads the Anthropic Messages body into a bridge request (`toBridgeRequest`), `stream.ts` writes the reply as SSE or one message (`toAnthropicSse`, `collectAnthropicMessage`), `server.ts` is the HTTP server — one mount per vendor as the first path segment, `x-api-key`/Bearer token on every route but `/healthz` |
 | [`packages/cli/src/serve.ts`](packages/cli/src/serve.ts) | The `serve` command: loads the vendored backends from the esbuild bundle (`dist/serve-entry.js`, built by `scripts/build.mjs`), reads port and token from `~/.ns-bridge/zcode.json`, binds loopback unless `--allow-remote`, and names the usage host — `setUsageHost("zcode")`, so records from the server carry `host=zcode` |
 | [`packages/cli/src/zcode.ts`](packages/cli/src/zcode.ts) | The `zcode` commands: plan the providers from the catalogs, merge them into ZCode's personal provider config, install/remove the darwin launch agent |
 
@@ -311,9 +322,9 @@ real `~/.ns-bridge/zcode.json` and `~/.zcode` are untouched.
 git clone git@github.com:ngosangns/ns-bridge.git
 cd ns-bridge
 pnpm install
-pnpm -r build       # also writes packages/cli/dist/hosts/**; check typechecks against built declarations, so build first
-pnpm -r check
-pnpm test           # vitest projects: bridge, core-utils, kiro, devin, grok, grok-dsh, arnict, arnict-dsh, qoder, cli, pi, omp
+pnpm -r build       # also writes packages/cli/dist/hosts/**
+pnpm -r check       # one tsc over source and tests
+pnpm test           # vitest projects: bridge, util, kiro, devin, grok, arnict, qoder, pi, omp, cli
 pnpm vitest run --project kiro   # one project
 pnpm lint           # biome check .  (lint:fix / format to write)
 ```
@@ -321,25 +332,21 @@ pnpm lint           # biome check .  (lint:fix / format to write)
 The `cli` project includes the bundle smoke test and the isolated-`HOME`
 install run; both build `packages/cli/dist` on demand when it is missing.
 
-Pi and OMP adapters keep their own formatting and are excluded from Biome.
-
 ### Live checks
 
 Hermetic tests never touch the network. With real sessions on the machine:
 
 ```bash
-pi --no-extensions -e ./packages/pi-provider/index.ts --list-models
-pi --no-extensions -e ./packages/pi-provider/index.ts --model kiro/claude-haiku-4-5 -p "hi"
 pi --no-extensions -e ./packages/cli/dist/hosts/pi --model kiro/claude-haiku-4-5 -p "hi"   # what install registers
 omp --no-extensions -e ./packages/cli/dist/hosts/omp --model kiro/claude-haiku-4-5 -p "hi"
-NS_PI_LIVE=1 pnpm --filter @ngosangns/ns-pi-provider test:live
-NS_QODER_LIVE=1 pnpm vitest run --project qoder packages/qoder-core/test/live/smoke.test.ts
+NS_PI_LIVE=1 pnpm vitest run --project pi
+NS_QODER_LIVE=1 pnpm vitest run --project qoder packages/cli/test/vendors/qoder/live/smoke.test.ts
 ```
 
-`ns-qoder-core` calls the Qoder model server directly — no SDK, no daemon,
+The Qoder core (`vendors/qoder`) calls the Qoder model server directly — no SDK, no daemon,
 no worker runtime. The live infer route is
 `POST /algo/api/v2/service/pro/sse/agent_chat_generation` on `api2.qoder.sh`.
-`store.ts` signs that request with `vendor/qoder-auth.wasm`
+`store.ts` signs that request with `qoder-auth.wasm`
 (`prepareInferRequest`), the same module qodercli 1.1.83 embeds. The wasm
 returns the URL, the body, and the signature headers (`Cosy-Key`,
 `Authorization`, and the rest). Those headers have to be sent as returned.
@@ -354,7 +361,7 @@ Auth: `qodercli login`. `QODER_PERSONAL_ACCESS_TOKEN` still satisfies the
 local login check, but infer signing needs the qodercli session fields.
 
 A DSH profile can point at a local build with
-`dsh plugin --profile <name> add link:<path>/packages/dsh-llm-kiro`.
+`dsh plugin --profile <name> add link:<path>/packages/cli/dist/hosts/dsh/kiro` (after `pnpm -r build`).
 
 ## CI
 
@@ -364,12 +371,12 @@ that hook after `task hooks`, which sets `core.hooksPath` to `.githooks`.
 
 ## Releasing
 
-npm publishes only `@ngosangns/ns-bridge`. The provider packages are no longer
-developed; their last versions stay on npm and are marked deprecated, and in
-this workspace they are `private: true`. `scripts/release-plan.mjs` refuses to
-run when any other package is publishable. What they build is shipped inside
-the CLI tarball as `dist/hosts/**`, so a provider change reaches users with
-the next `ns-bridge` release, not a package of its own.
+npm publishes only `@ngosangns/ns-bridge`. The old provider packages
+(`ns-pi-provider`, `ns-omp-provider`, `ns-kiro-core`, and the rest) are no longer
+developed; their last versions stay on npm and are marked deprecated. Their code
+is now part of the CLI, shipped as `dist/hosts/**`, so a provider change reaches
+users with the next `ns-bridge` release. `scripts/release-plan.mjs` refuses to
+run when any other workspace package is publishable.
 
 `task publish` is the only publish step. GitHub does not upload the package.
 The task runs the same checks as the pre-commit hook, then
@@ -397,7 +404,7 @@ was cancelled and did not upload. A tag does not publish anymore.
 
 ### Why `pnpm pack` and `npm publish`, not one tool
 
-The adapters declare internal dependencies as `workspace:*`. Only pnpm rewrites
-that to the real version when packing. `npm pack` would ship the literal
-`workspace:*` and the published package would be uninstallable. `task publish`
-hands the tarball pnpm produces to `npm publish`.
+`task publish` packs with pnpm and hands that tarball to `npm publish`. The
+package has no internal `workspace:*` dependencies left, so the choice no longer
+changes the manifest. It stays because pnpm is the repo's package manager and
+`scripts/publish-pack.mjs` still checks the packed manifest for a `workspace:` range.

@@ -527,6 +527,31 @@ await check('provider quota stays off the network for the whole suite', async ()
 	}
 	return 'kiro and devin only';
 });
+await check('the quota readers load from the CLI build, through the profile symlink too', async () => {
+	// A broken path to dist/usage-quota-entry.js is swallowed by refreshQuota and
+	// shows up only as a missing bar. Prove the import ran by watching for the
+	// request the Kiro reader makes once it has a credential.
+	const calls = [];
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = async (url) => {
+		calls.push(String(url));
+		throw new Error('blocked by test');
+	};
+	const savedKey = process.env.KIRO_API_KEY;
+	delete process.env.NS_BRIDGE_USAGE_PROVIDER_QUOTA;
+	process.env.KIRO_API_KEY = 'ksk_test_not_real';
+	try {
+		const q = await import(new URL('./quota.js?quota-entry', HERE).href);
+		await q.refreshQuota('kiro', { force: true, timeoutMs: 1500 });
+		assert.ok(calls.length > 0, 'the Kiro reader never ran: dist/usage-quota-entry.js did not load. Run pnpm build.');
+	} finally {
+		globalThis.fetch = realFetch;
+		process.env.NS_BRIDGE_USAGE_PROVIDER_QUOTA = '0';
+		if (savedKey === undefined) delete process.env.KIRO_API_KEY;
+		else process.env.KIRO_API_KEY = savedKey;
+	}
+	return 'reader loaded';
+});
 await check('normalizeKiro picks the credit bucket over any other unit', async () => {
 	const q = await import(new URL('./quota.js', HERE).href);
 	const quota = q.normalizeKiro({

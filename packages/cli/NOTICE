@@ -5,12 +5,12 @@ Copyright (c) 2026 ngosangns
 ships those prebuilt host extensions for Pi, OMP, and the DeepSeek Harness.
 The bundled sources include:
 
-- `packages/pi-provider`, `packages/omp-provider*`, `packages/dsh-llm-*` —
+- `src/adapters/**`, `src/bridge`, `src/util`, and the other vendor cores —
   authored here, MIT.
-- `packages/kiro-core`, ported from pi-provider-kiro
+- `src/vendors/kiro`, ported from pi-provider-kiro
   (https://github.com/mikeyobrien/pi-provider-kiro), Copyright (c) Mike
   O'Brien, MIT. See the repository NOTICE for the full port description.
-- `packages/devin-core`, ported from oh-my-pi
+- `src/vendors/devin`, ported from oh-my-pi
   (https://github.com/can1357/oh-my-pi), MIT.
 
 The host bundles in `dist/hosts/**` additionally embed two npm dependencies,
@@ -22,8 +22,8 @@ bundled so that compiled-bun hosts can resolve them (see issue #18):
 - `js-tiktoken` (ranks `cl100k_base` + `lite`) —
   https://github.com/dqbd/tiktoken, MIT.
 
-`packages/pi-provider` carries its own NOTICE for the upstream projects it
-adapts:
+The Pi adapter (`src/adapters/pi`) adapts patterns and portions of further
+MIT-licensed projects:
 
 ----
 ns-pi-provider

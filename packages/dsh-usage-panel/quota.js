@@ -2,8 +2,12 @@
 // Two vendors expose an account quota endpoint: Kiro and Devin. Every other
 // vendor keeps the declared budget alone, because a bar with no real number
 // behind it is a made-up number.
-// The two vendor cores are dynamic imports. A missing package then costs one
-// quota field, never the whole panel.
+// The two readers come from the CLI's built dist/usage-quota-entry.js, loaded
+// on demand. A missing build then costs one quota field, never the whole panel.
+
+import { realpathSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /**
  * @typedef {object} ProviderQuota
@@ -130,8 +134,15 @@ function withDeadline(promise, ms) {
 	return Promise.race([promise, guard]).finally(() => clearTimeout(timer));
 }
 
+// The CLI build sits next to this package in the repo. The DSH profile installs
+// the panel as a symlink and may load it by that path, so resolve the real
+// file first or `..` would point into the profile's node_modules.
+const QUOTA_ENTRY = pathToFileURL(
+	join(dirname(realpathSync(fileURLToPath(import.meta.url))), '..', 'cli', 'dist', 'usage-quota-entry.js'),
+).href;
+
 async function readKiro(deadline) {
-	const kiro = await import('ns-kiro-core');
+	const kiro = await import(QUOTA_ENTRY);
 	const hostKey = text(process.env.KIRO_API_KEY) ?? undefined;
 	const resolved = await kiro.resolveKiroRequestCredentials(hostKey);
 	const access = text(resolved?.accessToken);
@@ -157,7 +168,7 @@ async function readKiro(deadline) {
 }
 
 async function readDevin(deadline) {
-	const devin = await import('ns-devin-core');
+	const devin = await import(QUOTA_ENTRY);
 	const apiKey = text(devin.resolveDevinCredentials?.()?.apiKey);
 	if (!apiKey) return null;
 	const controller = new AbortController();

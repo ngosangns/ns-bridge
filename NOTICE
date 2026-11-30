@@ -5,7 +5,7 @@ This product includes software derived from pi-provider-kiro
 (https://github.com/mikeyobrien/pi-provider-kiro), Copyright (c) Mike O'Brien,
 licensed under the MIT License.
 
-`packages/kiro-core` is a port of that project's Kiro protocol layer — endpoint
+`packages/cli/src/vendors/kiro` is a port of that project's Kiro protocol layer — endpoint
 resolution, the model catalog and its cache, kiro-cli credential reuse and token
 refresh, AWS event-stream parsing, thinking and tool-call parsing, history
 validation and repair, retry classification and typed API errors, and opt-in
@@ -16,9 +16,10 @@ DeepSeek Harness; the protocol behaviour itself is upstream's.
 This product includes software derived from oh-my-pi
 (https://github.com/can1357/oh-my-pi), licensed under the MIT License.
 
-`packages/devin-core` ports oh-my-pi's built-in Devin provider (the Cascade
+`packages/cli/src/vendors/devin` ports oh-my-pi's built-in Devin provider (the Cascade
 Connect/protobuf client, model discovery and wire types); see
-packages/devin-core/README.md for the sync point.
+docs/devin-core.md for the sync point.
 
-`packages/pi-provider` carries its own NOTICE for the upstream projects it
-adapts (pi-kiro-provider, pi-kiro-api, pi-devin-provider, pi-grok-sdk).
+`packages/cli/src/adapters/pi` adapts patterns from further MIT projects
+(pi-kiro-provider, pi-kiro-api, pi-devin-provider, pi-grok-sdk); they are listed
+in packages/cli/NOTICE.

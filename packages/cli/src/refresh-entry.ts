@@ -3,22 +3,28 @@
  * so it does not compile the provider sources. `ns-bridge models refresh`
  * and `ns-bridge kiro profile` are the only commands that load the result.
  */
-import { refreshArnictModels } from "@ngosangns/ns-pi-provider/arnict";
-import { refreshDevinModels } from "@ngosangns/ns-pi-provider/devin";
-import { refreshGrokModels } from "@ngosangns/ns-pi-provider/grok";
-import { refreshKiroModels } from "@ngosangns/ns-pi-provider/kiro";
-import { refreshQoderModels } from "@ngosangns/ns-pi-provider/qoder";
+import { refreshArnictModels } from "./adapters/pi/arnict.js";
+import { refreshDevinModels } from "./adapters/pi/devin.js";
+import { refreshGrokModels } from "./adapters/pi/grok.js";
+import { refreshKiroModels } from "./adapters/pi/kiro.js";
+import { refreshQoderModels } from "./adapters/pi/qoder.js";
+import type { KiroAccountOps } from "./kiro-account.js";
+import type { KiroProfileOps } from "./kiro-profile.js";
+import type { ModelRefresh } from "./refresh.js";
 import {
   getKiroProfileOverride,
   hasCachedKiroProfileCatalog,
+  KIRO_ACCOUNTS_DIR,
   KIRO_PROFILE_SELECTION_PATH,
+  listKiroAccounts,
   listKiroProfiles,
+  removeKiroAccount,
   resolveKiroProfileArn,
   resolveKiroRequestCredentials,
+  saveKiroAccount,
+  useKiroAccount,
   writeKiroProfileSelection,
-} from "ns-kiro-core";
-import type { KiroProfileOps } from "./kiro-profile.js";
-import type { ModelRefresh } from "./refresh.js";
+} from "./vendors/kiro/index.js";
 
 export function createBundledRefresh(): ModelRefresh {
   return {
@@ -69,5 +75,15 @@ export function createBundledKiroProfiles(): KiroProfileOps {
     select: writeKiroProfileSelection,
     hasCatalog: hasCachedKiroProfileCatalog,
     selectionPath: KIRO_PROFILE_SELECTION_PATH,
+  };
+}
+
+export function createBundledKiroAccounts(): KiroAccountOps {
+  return {
+    list: () => listKiroAccounts(),
+    save: (name, options) => saveKiroAccount(name, options),
+    use: (name, options) => useKiroAccount(name, options),
+    remove: (name) => removeKiroAccount(name),
+    dir: KIRO_ACCOUNTS_DIR,
   };
 }

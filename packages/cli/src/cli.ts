@@ -21,6 +21,7 @@ import {
   parseHosts,
   planHostCommands,
 } from "./hosts.js";
+import { defaultKiroAccounts, formatKiroAccounts, type KiroAccountOps } from "./kiro-account.js";
 import { defaultKiroProfiles, findKiroProfile, formatKiroProfiles, type KiroProfileOps } from "./kiro-profile.js";
 import { runPluginInstall } from "./plugin.js";
 import { formatProviderPlan, type ProviderPaths, planProviders, providerPaths } from "./providers.js";
@@ -45,6 +46,8 @@ export interface RunOptions {
   refreshers?: ModelRefresh;
   /** Kiro profile listing and pinning. Tests pass fakes; production loads the refresh bundle. */
   kiroProfiles?: KiroProfileOps;
+  /** Kiro account snapshots. Tests pass fakes; production loads the refresh bundle. */
+  kiroAccounts?: KiroAccountOps;
   /** Arnict key login/logout/status I/O. Tests inject env, home, stdin, and fetch. */
   arnictIo?: Partial<ArnictIo>;
   paths?: CatalogPaths;
@@ -92,6 +95,10 @@ Usage:
   ns-bridge kiro profile [list]
   ns-bridge kiro profile use <name|region|arn> [--dry-run]
   ns-bridge kiro profile reset [--dry-run]
+  ns-bridge kiro account [list]
+  ns-bridge kiro account add <name> [--force] [--dry-run]
+  ns-bridge kiro account use <name> [--force] [--dry-run]
+  ns-bridge kiro account remove <name> [--dry-run]
   ns-bridge serve [--port N] [--host H] [--allow-remote]
   ns-bridge zcode setup [--dry-run] [--vendors <list>] [--default <vendor>/<model>]
            [--force] [--no-service]
@@ -138,6 +145,13 @@ kiro profile lists the Kiro profiles your login can use and marks the active one
 use pins one in ~/.ns-bridge/kiro-profile.json and fetches its catalog if it has
 none yet; reset drops the pin so the login's own profile (kiro-cli's pick) applies.
 Hosts read the pin on every request. KIRO_PROFILE_ARN outranks it.
+
+kiro account keeps several kiro-cli logins under names. Run kiro-cli login, then
+add <name> to save that login in ~/.ns-bridge/kiro-accounts/<name>.json (mode 0600).
+use <name> swaps a saved login into the kiro-cli store and saves the outgoing one
+back, so refreshed tokens survive. Hosts follow on their next request. The profile
+pin is dropped on use, because a pin belongs to one account.
+Without a saved active account, use refuses unless you pass --force.
 
 Model catalogs are files the hosts read. Providers do not refresh them.
 This command writes those files:
@@ -269,7 +283,9 @@ export async function run(argv: readonly string[], options: RunOptions = {}): Pr
     return runProviders(parsed, log, err, options);
   }
   if (command === "kiro") {
-    return runKiroProfile(parsed, log, err, options);
+    return parsed.positionals[1] === "account"
+      ? runKiroAccount(parsed, log, err, options)
+      : runKiroProfile(parsed, log, err, options);
   }
   if (command === "arnict") {
     if (target !== "login" && target !== "logout" && target !== "status") {
@@ -534,6 +550,68 @@ function planLines(plan: HostPlan): string[] {
   const lines = plan.steps.map((step) => (step.argv ? formatCommand(step.argv) : (step.label ?? step.host)));
   lines.push(...plan.notes);
   return lines;
+}
+
+async function runKiroAccount(
+  parsed: Parsed,
+  log: (line: string) => void,
+  err: (line: string) => void,
+  options: RunOptions,
+): Promise<number> {
+  const [, , action = "list", name] = parsed.positionals;
+  const usage = "usage: ns-bridge kiro account [list] | add <name> [--force] | use <name> [--force] | remove <name>";
+  if (action !== "list" && action !== "add" && action !== "use" && action !== "remove") {
+    err(usage);
+    return 1;
+  }
+  const allowed = action === "list" ? 3 : 4;
+  if (parsed.positionals.length > allowed) {
+    err(`unexpected argument ${parsed.positionals[allowed]}`);
+    return 1;
+  }
+  if (action !== "list" && !name) {
+    err(`kiro account ${action} needs an account name`);
+    return 1;
+  }
+  if (parsed.profile) {
+    err("--profile names a DSH profile; pass the Kiro account as an argument");
+    return 1;
+  }
+
+  const ops = options.kiroAccounts ?? (await defaultKiroAccounts());
+  try {
+    if (action === "list") {
+      for (const line of formatKiroAccounts(ops.list(), ops.dir)) log(line);
+      return 0;
+    }
+    const accountName = name ?? "";
+    if (!parsed.apply) {
+      log("# dry-run (run without --dry-run to apply)");
+      if (action === "add") log(`save the current kiro-cli login as ${accountName} in ${ops.dir}`);
+      if (action === "use") log(`swap ${accountName} into the kiro-cli store`);
+      if (action === "remove") log(`delete ${accountName} from ${ops.dir}`);
+      return 0;
+    }
+    if (action === "add") {
+      const saved = ops.save(accountName, { overwrite: parsed.force });
+      log(`saved the current kiro-cli login as ${saved.name} (${saved.authMethod}) in ${ops.dir}`);
+      return 0;
+    }
+    if (action === "remove") {
+      ops.remove(accountName);
+      log(`removed ${accountName} from ${ops.dir}`);
+      return 0;
+    }
+    const switched = ops.use(accountName, { force: parsed.force });
+    log(`kiro-cli now runs on ${switched.account.name} (${switched.account.authMethod})`);
+    if (switched.savedAs) log(`# the previous login was saved back into ${switched.savedAs}`);
+    log("# requests use it from the next turn; run ns-bridge models refresh kiro if this account's catalog differs");
+    warnProfileEnv(err);
+    return 0;
+  } catch (error) {
+    err(`kiro: ${error instanceof Error ? error.message : String(error)}`);
+    return 1;
+  }
 }
 
 async function runKiroProfile(

@@ -20,8 +20,8 @@ bản import squash. Kiến trúc cũng đã khác:
 
 | | upstream | repo này |
 | --- | --- | --- |
-| Layout | một package phẳng, `src/` ở root | pnpm workspace, `packages/kiro-core` cộng adapter Pi, OMP, DSH |
-| Vocabulary | message/event type của `@earendil-works/pi-ai` | type host-neutral trong `packages/kiro-core/src/types.ts` |
+| Layout | một package phẳng, `src/` ở root | pnpm workspace, `packages/cli/src/vendors/kiro` cộng adapter Pi, OMP, DSH |
+| Vocabulary | message/event type của `@earendil-works/pi-ai` | type host-neutral trong `packages/cli/src/vendors/kiro/types.ts` |
 | Host | chỉ pi/OMP | Pi, OMP, và DeepSeek Harness |
 | Login | PKCE browser flow tự chạy (`login.ts`, `login-ui.ts`) | đọc lại session `kiro-cli` / Kiro IDE, cộng API key |
 
@@ -50,7 +50,7 @@ Server chạy với `GITHUB_READ_ONLY=1`, không có tool ghi nào được nạ
 | `git fetch upstream`, đọc log/diff/PR (read-only) | Không |
 | Báo cáo "có N commit mới, đây là phân loại" | Không |
 | Port thay đổi vào `packages/**` | **Có** — trình bảng triage trước, chờ duyệt |
-| Đổi public export surface của package core (`packages/kiro-core`) | **Có** — nêu rõ ai đang import |
+| Đổi public export surface của package core (`packages/cli/src/vendors/kiro`) | **Có** — nêu rõ ai đang import |
 | Commit / push / mở PR | **Có** |
 | `git merge` / `rebase` / `cherry-pick` từ upstream | **Không bao giờ** |
 
@@ -115,7 +115,7 @@ tự sửa cùng vấn đề theo cách khác, chọn một cách rồi cập nh
 
 | Nhóm | File upstream | Cách port |
 | --- | --- | --- |
-| **Neutral** | `bracket-tool-parser` `debug` `endpoints` `event-parser` `history` `history-validator` `invoke-tool-parser` `kiro-cli` `kiro-ide` `management` `retry` `token-type` `tokenizer` | Không import `pi-ai`. Thường áp diff gần như nguyên văn vào `packages/kiro-core/src/<tên>.ts` |
+| **Neutral** | `bracket-tool-parser` `debug` `endpoints` `event-parser` `history` `history-validator` `invoke-tool-parser` `kiro-cli` `kiro-ide` `management` `retry` `token-type` `tokenizer` | Không import `pi-ai`. Thường áp diff gần như nguyên văn vào `packages/cli/src/vendors/kiro/<tên>.ts` |
 | **Pi-coupled** | `effort` `models` `oauth` `stream` `thinking-parser` `transform` `truncation` `usage` `index` | Có import `@earendil-works/pi-ai`. Phải dịch vocabulary — xem bảng dưới |
 | **Ngoài phạm vi** | `login-ui` và phần PKCE của `login` | Bỏ qua, trừ khi chạm tới primitive trong `oauth.ts`. Login của repo này đi qua kiro-core host-auth (session kiro-cli / Kiro IDE + API key) |
 
@@ -144,16 +144,16 @@ Nguyên tắc: **hành vi protocol là của upstream, kiểu dữ liệu là c�
 một hunk upstream chỉ tồn tại để chiều type của pi-ai, nó không cần port.
 
 Ngược lại, khi hành vi mới cần dữ liệu mà `types.ts` chưa có, mở rộng `types.ts`
-trước — đừng lôi type của pi-ai vào `packages/kiro-core`. Package này không được phép
+trước — đừng lôi type của pi-ai vào `packages/cli/src/vendors/kiro`. Package này không được phép
 depend vào bất kỳ host nào.
 
 ### 5. Kiểm tra adapter phía dưới
 
-Sau khi sửa `packages/kiro-core`, xem thay đổi có chạm export surface không:
+Sau khi sửa `packages/cli/src/vendors/kiro`, xem thay đổi có chạm export surface không:
 
 ```bash
-git diff packages/kiro-core/src/index.ts
-rg -n "<symbol vừa đổi>" packages/pi-provider/src packages/omp-provider/src packages/dsh-llm-kiro/src
+git diff packages/cli/src/vendors/kiro/index.ts
+rg -n "<symbol vừa đổi>" packages/cli/src/adapters/pi/src packages/cli/src/adapters/omp/src packages/cli/src/adapters/dsh/kiro/src
 ```
 
 Đổi contract nội bộ là được phép (xem workflow `execution` trong `~/.Codex/AGENTS.md`),
@@ -161,24 +161,24 @@ nhưng phải cập nhật cả hai adapter trong cùng lần thay đổi, khôn
 
 Lưu ý: OMP local dùng `@oh-my-pi/pi-ai`, upstream đã đổi sang `@earendil-works/pi-ai`.
 Đây là hai tên của cùng một package sau khi pi đổi tên — OMP bundle chuyển tên qua
-compat shim trong `packages/omp-provider/src/compat`, đừng port cái rename này vào
+compat shim trong `packages/cli/src/adapters/omp/compat`, đừng port cái rename này vào
 kho đó trừ khi OMP 18.x thật sự đã chuyển.
 
 ### 6. Port test
 
-Test upstream ánh xạ 1:1 sang `packages/kiro-core/test/`, trừ các mục trong
+Test upstream ánh xạ 1:1 sang `packages/cli/test/vendors/kiro/`, trừ các mục trong
 `notPorted`. Cạm bẫy đáng chú ý:
 
-- **`test/stream.test.ts` không port 1:1.** `packages/kiro-core/test/stream.test.ts`
+- **`test/stream.test.ts` không port 1:1.** `packages/cli/test/vendors/kiro/stream.test.ts`
   là bộ test độc lập theo vocabulary neutral, không cùng cấu trúc với upstream
   (~4400 dòng, bám vào `Context`/`AssistantMessageEvent` của pi, và dùng event
   `error` trong khi bản port `throw`). Khi upstream đụng `src/stream.ts`: đọc test
   upstream để lấy *ý định*, rồi thêm case tương ứng vào bộ local. Chạy
-  `npx vitest run packages/kiro-core/test/stream.test.ts` sau mỗi lần port.
+  `npx vitest run packages/cli/test/vendors/kiro/stream.test.ts` sau mỗi lần port.
 - `test/registration.test.ts` và `test/packaging.test.ts` của upstream kiểm tra
   đăng ký extension của pi; phần tương đương nằm ở test packaging/registration
-  của `packages/pi-provider`, `packages/omp-provider`, và
-  `packages/dsh-llm-kiro`, hình dạng đã khác.
+  của `packages/cli/src/adapters/pi`, `packages/cli/src/adapters/omp`, và
+  `packages/cli/src/adapters/dsh/kiro`, hình dạng đã khác.
 
 ### 7. Verify
 
@@ -214,7 +214,7 @@ Chỉ sync một phần range thì `syncedCommit` phải trỏ đúng commit cu�
 - **Đừng để tag `v*` của upstream lọt vào repo.** Tag `<tên>@<version>` của
   repo này nằm trên `main` và phải được giữ.
 - **Đừng port CHANGELOG hay số version của upstream.** Package ở đây version độc lập.
-- **Đừng port thẳng `src/index.ts`.** Export surface của `packages/kiro-core` rộng hơn (nó
+- **Đừng port thẳng `src/index.ts`.** Export surface của `packages/cli/src/vendors/kiro` rộng hơn (nó
   còn phục vụ dsh) và có type riêng. Chỉ lấy phần export mới thật sự tương ứng.
 - **`NOTICE` là ràng buộc pháp lý.** Nếu bản port bắt đầu phủ vùng code mới của
   upstream, cập nhật đoạn mô tả trong `NOTICE`.

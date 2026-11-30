@@ -1,8 +1,11 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
-// One `pnpm test` runs every package. Each vendor family keeps its own setup
-// file (they isolate HOME-relative caches differently); the Pi and OMP host
-// packages bring their own vitest configs.
+// One `pnpm test` runs every suite. Each vendor family keeps its own setup file
+// (they isolate HOME-relative caches differently), and each project folds its
+// vendor core together with the Harness adapter built on it.
+const cli = "packages/cli";
+
 export default defineConfig({
   test: {
     // Streams record usage under ~/.ns-bridge/usage by default. Tests must not touch it.
@@ -11,20 +14,20 @@ export default defineConfig({
       {
         test: {
           name: "bridge",
-          include: ["packages/bridge-core/test/**/*.test.ts"],
+          include: [`${cli}/test/bridge/**/*.test.ts`, `${cli}/test/adapters/dsh/plugin-contract.test.ts`],
         },
       },
       {
         test: {
-          name: "core-utils",
-          include: ["packages/core-utils/test/**/*.test.ts"],
+          name: "util",
+          include: [`${cli}/test/util/**/*.test.ts`],
         },
       },
       {
         test: {
           name: "kiro",
-          include: ["packages/{kiro-core,dsh-llm-kiro}/test/**/*.test.ts"],
-          setupFiles: ["./packages/kiro-core/test/setup.ts"],
+          include: [`${cli}/test/{vendors,adapters/dsh}/kiro/**/*.test.ts`],
+          setupFiles: [`./${cli}/test/vendors/kiro/setup.ts`],
           // The first cl100k_base rank load builds the BPE table and can
           // exceed the default 5s timeout while other files load it too.
           testTimeout: 20_000,
@@ -33,52 +36,64 @@ export default defineConfig({
       {
         test: {
           name: "devin",
-          include: ["packages/{devin-core,dsh-llm-devin}/test/**/*.test.ts"],
-          setupFiles: ["./packages/devin-core/test/setup.ts"],
+          include: [`${cli}/test/{vendors,adapters/dsh}/devin/**/*.test.ts`],
+          setupFiles: [`./${cli}/test/vendors/devin/setup.ts`],
         },
       },
       {
         test: {
           name: "grok",
-          include: ["packages/grok-core/test/**/*.test.ts"],
+          include: [`${cli}/test/{vendors,adapters/dsh}/grok/**/*.test.ts`],
         },
       },
       {
         test: {
           name: "arnict",
-          include: ["packages/arnict-core/test/**/*.test.ts"],
+          include: [`${cli}/test/{vendors,adapters/dsh}/arnict/**/*.test.ts`],
         },
       },
       {
         test: {
           name: "qoder",
-          include: ["packages/{qoder-core,dsh-llm-qoder}/test/**/*.test.ts"],
+          include: [`${cli}/test/{vendors,adapters/dsh}/qoder/**/*.test.ts`],
         },
       },
       {
         test: {
-          name: "grok-dsh",
-          include: ["packages/dsh-llm-grok/test/**/*.test.ts"],
+          name: "pi",
+          include: [`${cli}/test/adapters/pi/**/*.test.ts`],
+          exclude: process.env.NS_PI_LIVE === "1" ? [] : [`${cli}/test/adapters/pi/live/**`],
+          setupFiles: [`./${cli}/test/adapters/pi/setup.ts`],
+          testTimeout: process.env.NS_PI_LIVE === "1" ? 120_000 : 30_000,
+          hookTimeout: process.env.NS_PI_LIVE === "1" ? 120_000 : 30_000,
         },
       },
       {
+        resolve: {
+          alias: {
+            // The OMP host bundle keeps @oh-my-pi/* external (OMP serves them at runtime).
+            "@oh-my-pi/pi-ai": fileURLToPath(
+              new URL(`./${cli}/test/adapters/omp/fixtures/omp-pi-ai-stub.ts`, import.meta.url),
+            ),
+          },
+        },
         test: {
-          name: "arnict-dsh",
-          include: ["packages/dsh-llm-arnict/test/**/*.test.ts"],
+          name: "omp",
+          include: [`${cli}/test/adapters/omp/**/*.test.ts`],
+          testTimeout: 30_000,
+          hookTimeout: 60_000,
         },
       },
       {
         test: {
           name: "cli",
-          include: ["packages/cli/test/**/*.test.ts"],
+          include: [`${cli}/test/*.test.ts`],
           // serve.test.ts imports src/serve-entry.js, which pulls every bundled
           // backend into the module graph. That first import measured 4057ms
           // under load, just inside the default 5s budget.
           testTimeout: 20_000,
         },
       },
-      "packages/pi-provider",
-      "packages/omp-provider",
     ],
   },
 });

@@ -13,22 +13,22 @@ import {
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CatalogGroup, CatalogPaths, CatalogReport, Vendor } from "../src/catalog.js";
+import { type Runner, run } from "../src/cli.js";
+import { compactionBudget } from "../src/util/index.js";
 import {
   arnictModelSpec,
   ARNICT_GLM_STANDARD_CONTEXT_WINDOW as CORE_ARNICT_GLM_STANDARD_CONTEXT_WINDOW,
   isArnictGlm53Id,
-} from "ns-arnict-core";
-import { compactionBudget } from "ns-core-utils";
+} from "../src/vendors/arnict/index.js";
 import {
   KIRO_CLAUDE_COMPACTION_TARGET,
   KIRO_LONG_CONTEXT_THRESHOLDS,
   kiroCompactionTarget,
   kiroModels,
   kiroStandardContextWindow,
-} from "ns-kiro-core";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CatalogGroup, CatalogPaths, CatalogReport, Vendor } from "../src/catalog.js";
-import { type Runner, run } from "../src/cli.js";
+} from "../src/vendors/kiro/index.js";
 import {
   ARNICT_GLM_STANDARD_CONTEXT_WINDOW,
   applyZcodeProviders,

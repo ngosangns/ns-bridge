@@ -6,6 +6,15 @@
 
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { type AnthropicBackend, createAnthropicServer } from "./bridge/anthropic/index.js";
+import {
+  type BridgeContext,
+  type BridgeEffort,
+  type BridgeStreamEvent,
+  type BridgeTool,
+  withDeclaredToolNames,
+} from "./bridge/index.js";
+import { setUsageHost } from "./util/index.js";
 import {
   ARNICT_CATALOG_CACHE_DIR_ENV,
   ArnictApiError,
@@ -13,16 +22,7 @@ import {
   type ArnictModelSpec,
   readArnictCatalog,
   streamArnict,
-} from "ns-arnict-core";
-import {
-  type BridgeContext,
-  type BridgeEffort,
-  type BridgeStreamEvent,
-  type BridgeTool,
-  withDeclaredToolNames,
-} from "ns-bridge-core";
-import { type AnthropicBackend, createAnthropicServer } from "ns-bridge-core/anthropic";
-import { setUsageHost } from "ns-core-utils";
+} from "./vendors/arnict/index.js";
 import {
   credentialsFromToken,
   type DevinCredentials,
@@ -32,7 +32,7 @@ import {
   refreshDevinToken,
   resolveDevinCredentials,
   streamDevin,
-} from "ns-devin-core";
+} from "./vendors/devin/index.js";
 import {
   GROK_CATALOG_CACHE_DIR_ENV,
   GROK_DEFAULT_CONTEXT_WINDOW,
@@ -40,7 +40,7 @@ import {
   type GrokModelSpec,
   readGrokCatalog,
   streamGrok,
-} from "ns-grok-core";
+} from "./vendors/grok/index.js";
 import {
   formatSafeError,
   getCachedModels as getCachedKiroModels,
@@ -54,7 +54,7 @@ import {
   resolveKiroCredentials,
   resolveKiroUsageTracking,
   streamKiro,
-} from "ns-kiro-core";
+} from "./vendors/kiro/index.js";
 
 export { createAnthropicServer, setUsageHost };
 

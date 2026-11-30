@@ -6,9 +6,10 @@
  * manifest plus one esbuild bundle. `ns-bridge install <host>` registers those
  * directories with Pi, OMP, and DSH by path; nothing is fetched from npm.
  *
- * Bundled here at build time: every ns-*-core, ns-bridge-core, the host
- * adapters, and — into the host bundles only — Smithy and js-tiktoken. Those
- * two cannot stay external: kiro-core loads them through a createRequire
+ * Bundled here at build time: every vendor core under src/vendors, src/bridge,
+ * src/util, the host adapters under src/adapters, and — into the host bundles
+ * only — Smithy and js-tiktoken. Those
+ * two cannot stay external: the Kiro core loads them through a createRequire
  * shadow, a compiled-bun host (OMP) cannot resolve bare specifiers at runtime,
  * and the Kiro stream then dies on its first response (issue #18). Left
  * external:
@@ -16,10 +17,10 @@
  *   - `@oh-my-pi/*` (OMP serves them in-process; Pi specifiers go to compat)
  *   - `@deepseek-ai/{cordis,dsh-*}` (DSH routes its own peers)
  *
- * qoder-core talks to the Qoder model server directly and decrypts the
- * qodercli credential store with a vendored wasm. The asset ships next to
- * every bundle: `dist/vendor/qoder-auth.wasm` for the CLI entries and
- * `<host>/vendor/qoder-auth.wasm` for each host package.
+ * The Qoder core talks to the Qoder model server directly and decrypts the
+ * qodercli credential store with a vendored wasm (src/vendors/qoder). The asset
+ * ships next to every bundle: `dist/vendor/qoder-auth.wasm` for the CLI entries
+ * and `<host>/vendor/qoder-auth.wasm` for each host package.
  */
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { builtinModules } from "node:module";
@@ -27,22 +28,19 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
-import { createPiCompatPlugin } from "../../omp-provider/scripts/pi-compat-plugin.mjs";
+import { createPiCompatPlugin } from "./pi-compat-plugin.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
 const builtins = new Set(builtinModules.flatMap((name) => [name, `node:${name}`]));
 
-const workspacePkg = (dir) => JSON.parse(readFileSync(resolve(root, "..", dir, "package.json"), "utf8"));
-const piPkg = workspacePkg("pi-provider");
-const ompPkg = workspacePkg("omp-provider");
-const qoderAuthWasm = resolve(root, "..", "qoder-core", "vendor", "qoder-auth.wasm");
+const qoderAuthWasm = resolve(root, "src", "vendors", "qoder", "qoder-auth.wasm");
 /** Transitive optionals some bundled deps probe for; absent is fine. */
 const OPTIONAL_RUNTIME = ["supports-color", "bufferutil", "utf-8-validate"];
 const DSH_PEERS = ["@deepseek-ai/dsh-llm", "@deepseek-ai/cordis", "@deepseek-ai/dsh-attachment", "@deepseek-ai/dsh-credentials"];
 
 /**
- * kiro-core defers Smithy and js-tiktoken behind a `require` shadow created
+ * The Kiro core defers Smithy and js-tiktoken behind a `require` shadow created
  * with createRequire, so plain-Node consumers pay nothing at import time. That
  * shape defeats esbuild's static analysis — the require calls survive into the
  * bundle as runtime code, and a compiled-bun host (OMP) cannot resolve bare
@@ -50,14 +48,13 @@ const DSH_PEERS = ["@deepseek-ai/dsh-llm", "@deepseek-ai/cordis", "@deepseek-ai/
  * response (issue #18). Host builds strip the shadow from these two files so
  * esbuild inlines the requires as lazy, memoized module loads. The shadow
  * stays in the source and the tsc output: unbundled consumers (vitest, node)
- * still need it. Hosts import the cores through their package entry, so the
- * emitted dist/*.js is what actually flows into these builds.
+ * still need it.
  */
 const inlineKiroLazyRequires = {
   name: "ns-bridge:inline-kiro-lazy-requires",
   setup(build) {
     build.onLoad(
-      { filter: /kiro-core[/\\](src|dist)[/\\](response-stream|tokenizer)\.(ts|js)$/ },
+      { filter: /vendors[/\\]kiro[/\\](response-stream|tokenizer)\.(ts|js)$/ },
       (args) => ({
         contents: readFileSync(args.path, "utf8")
           .replace(/^import \{ createRequire \} from "node:module";\r?\n/m, "")
@@ -70,17 +67,13 @@ const inlineKiroLazyRequires = {
 };
 
 const dshVendors = ["kiro", "devin", "grok", "arnict", "qoder"];
-const dshSpecs = dshVendors.map((vendor) => {
-  const source = workspacePkg(`dsh-llm-${vendor}`);
-  return {
-    kind: "dsh",
-    vendor,
-    entry: `src/host-entry/dsh-${vendor}.ts`,
-    dir: `dist/hosts/dsh/${vendor}`,
-    external: [...DSH_PEERS],
-    source,
-  };
-});
+const dshSpecs = dshVendors.map((vendor) => ({
+  kind: "dsh",
+  vendor,
+  entry: `src/host-entry/dsh-${vendor}.ts`,
+  dir: `dist/hosts/dsh/${vendor}`,
+  external: [...DSH_PEERS],
+}));
 
 const hosts = [
   {
@@ -89,7 +82,7 @@ const hosts = [
     dir: "dist/hosts/pi",
     external: ["@earendil-works/*"],
     manifest: {
-      name: piPkg.name,
+      name: "@ngosangns/ns-pi-provider",
       version: pkg.version,
       private: true,
       type: "module",
@@ -103,31 +96,31 @@ const hosts = [
     entry: "src/host-entry/omp.ts",
     dir: "dist/hosts/omp",
     external: ["@oh-my-pi/*"],
-    plugins: [createPiCompatPlugin(resolve(root, "..", "omp-provider"))],
+    plugins: [createPiCompatPlugin(root)],
     manifest: {
-      name: ompPkg.name,
+      name: "ns-omp-provider",
       version: pkg.version,
       private: true,
       type: "module",
       main: "./dist/index.js",
       omp: { extensions: ["./dist/index.js"] },
-      peerDependencies: ompPkg.peerDependencies,
-      peerDependenciesMeta: ompPkg.peerDependenciesMeta,
+      peerDependencies: pkg.hostPeers.omp.peerDependencies,
+      peerDependenciesMeta: pkg.hostPeers.omp.peerDependenciesMeta,
       license: "MIT",
     },
   },
   ...dshSpecs.map((spec) => ({
     ...spec,
     manifest: {
-      name: spec.source.name,
-      version: spec.source.version,
+      name: `ns-dsh-llm-${spec.vendor}`,
+      version: pkg.version,
       private: true,
       type: "module",
       main: "./dist/index.js",
       exports: { ".": { default: "./dist/index.js" }, "./package.json": "./package.json" },
-      peerDependencies: spec.source.peerDependencies,
-      peerDependenciesMeta: spec.source.peerDependenciesMeta,
-      license: spec.source.license,
+      peerDependencies: pkg.hostPeers.dsh.peerDependencies,
+      peerDependenciesMeta: pkg.hostPeers.dsh.peerDependenciesMeta,
+      license: "MIT",
     },
   })),
 ];
@@ -140,7 +133,7 @@ const banner = [
 
 const cliResult = await build({
   absWorkingDir: root,
-  entryPoints: ["src/refresh-entry.ts", "src/serve-entry.ts"],
+  entryPoints: ["src/refresh-entry.ts", "src/serve-entry.ts", "src/usage-quota-entry.ts"],
   outdir: "dist",
   bundle: true,
   platform: "node",
@@ -153,7 +146,7 @@ const cliResult = await build({
   external: ["@smithy/*", "js-tiktoken", "js-tiktoken/*"],
   banner: {
     js: [
-      `// ${pkg.name} ${pkg.version} — bundled entries (catalog refresh, serve).`,
+      `// ${pkg.name} ${pkg.version} — bundled entries (catalog refresh, serve, usage quota).`,
       "import { createRequire as __nsBridgeCreateRequire } from 'node:module';",
       "const require = __nsBridgeCreateRequire(import.meta.url);",
     ].join("\n"),
@@ -243,7 +236,7 @@ copyFileSync(qoderAuthWasm, resolve(root, "dist", "vendor", "qoder-auth.wasm"));
 
 const cliBytes = Object.values(cliResult.metafile.outputs).reduce((sum, output) => sum + output.bytes, 0);
 console.log(
-  `built dist/refresh-entry.js + dist/serve-entry.js (${Math.round(cliBytes / 1024)}kb) ` +
+  `built dist/refresh-entry.js + dist/serve-entry.js + dist/usage-quota-entry.js (${Math.round(cliBytes / 1024)}kb) ` +
     `and ${hostFiles} host bundles (${Math.round(hostBytes / 1024)}kb)`,
 );
 

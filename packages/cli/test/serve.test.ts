@@ -3,8 +3,8 @@ import { createServer } from "node:http";
 import { createServer as netCreateServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AnthropicBackend } from "ns-bridge-core/anthropic";
 import { afterAll, describe, expect, it, vi } from "vitest";
+import type { AnthropicBackend } from "../src/bridge/anthropic/index.js";
 import { type Runner, run } from "../src/cli.js";
 import { isLoopbackHost, type RunServeOptions, runServe, type ServeBundle } from "../src/serve.js";
 

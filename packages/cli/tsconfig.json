@@ -1,9 +1,16 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "outDir": "dist",
-    "rootDir": "src"
+    "noEmit": true,
+    "rootDir": ".",
+    "verbatimModuleSyntax": false,
+    "types": [
+      "node",
+      "vitest/globals"
+    ]
   },
-  "include": ["src"],
-  "exclude": ["src/refresh-entry.ts", "src/serve-entry.ts", "src/host-entry"]
+  "include": [
+    "src",
+    "test"
+  ]
 }

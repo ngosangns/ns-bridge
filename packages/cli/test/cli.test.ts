@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { CatalogPaths } from "../src/catalog.js";
 import { type Runner, run } from "../src/cli.js";
 import type { HostPaths } from "../src/hosts.js";
+import type { KiroAccountOps, KiroAccountRow } from "../src/kiro-account.js";
 import type { KiroProfileListing, KiroProfileOps } from "../src/kiro-profile.js";
 import type { ModelRefresh } from "../src/refresh.js";
 
@@ -1149,6 +1150,63 @@ describe("kiro profile", () => {
     ]) {
       const io = capture();
       expect(await run(argv, { ...io, kiroProfiles: ops })).toBe(1);
+    }
+  });
+});
+
+describe("kiro account", () => {
+  const alice: KiroAccountRow = { name: "alice", savedAt: "", authMethod: "idc", region: "us-east-1", active: true };
+
+  function fakeAccounts() {
+    const calls: string[] = [];
+    const ops: KiroAccountOps = {
+      list: () => [alice, { ...alice, name: "sang.ngo", active: false }],
+      save: (name, options) => {
+        calls.push(`save ${name} overwrite=${options.overwrite}`);
+        return { ...alice, name };
+      },
+      use: (name, options) => {
+        calls.push(`use ${name} force=${options.force}`);
+        return { account: { ...alice, name }, savedAs: "alice" };
+      },
+      remove: (name) => {
+        calls.push(`remove ${name}`);
+      },
+      dir: "/home/me/.ns-bridge/kiro-accounts",
+    };
+    return { ops, calls };
+  }
+
+  it("lists saved accounts and marks the active one", async () => {
+    const io = capture();
+    const { ops } = fakeAccounts();
+    expect(await run(["kiro", "account"], { ...io, kiroAccounts: ops })).toBe(0);
+    expect(io.stdout).toEqual(["* alice     idc     us-east-1", "  sang.ngo  idc     us-east-1"]);
+  });
+
+  it("switches, reporting where the outgoing login went, and passes --force through", async () => {
+    const io = capture();
+    const { ops, calls } = fakeAccounts();
+    expect(await run(["kiro", "account", "use", "sang.ngo", "--force"], { ...io, kiroAccounts: ops })).toBe(0);
+    expect(calls).toEqual(["use sang.ngo force=true"]);
+    expect(io.stdout).toContain("kiro-cli now runs on sang.ngo (idc)");
+    expect(io.stdout).toContain("# the previous login was saved back into alice");
+  });
+
+  it("previews without touching the store and rejects malformed commands", async () => {
+    const { ops, calls } = fakeAccounts();
+    const preview = capture();
+    expect(await run(["kiro", "account", "use", "sang.ngo", "--dry-run"], { ...preview, kiroAccounts: ops })).toBe(0);
+    expect(calls).toEqual([]);
+
+    for (const argv of [
+      ["kiro", "account", "use"],
+      ["kiro", "account", "swap", "x"],
+      ["kiro", "account", "list", "extra"],
+      ["kiro", "account", "add", "x", "y"],
+    ]) {
+      const io = capture();
+      expect(await run(argv, { ...io, kiroAccounts: ops })).toBe(1);
     }
   });
 });

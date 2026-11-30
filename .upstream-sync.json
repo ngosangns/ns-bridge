@@ -8,38 +8,38 @@
   "syncedCommit": "bb89d39c71c3ee14c7afdd0a85f80c21152020be",
   "syncedTag": "v0.12.1+5 (main, chưa tag)",
   "syncedAt": "2026-10-08",
-  "_syncNote": "Đã review toàn bộ range 0899ed9c8..bb89d39c7 (5 commit sau v0.12.1). Port: #163 (parser <tool_use>/<tool_call>/<function_call>/<tool> -> packages/kiro-core/src/tool-use-parser.ts; alias tên tool -> packages/bridge-core/src/tool-names.ts nhưng có guard theo tool đã khai báo), #174 (bỏ lọc content frame trùng liên tiếp — đã kiểm chứng live 2026-10-08 là bug làm mất text; contextUsagePercentage trong tokenUsage; stopReason tường minh MAX_TOKENS/END_TURN/TOOL_USE và throw cho CONTENT_FILTERED/MODEL_CONTEXT_WINDOW_EXCEEDED/PAUSE_TURN), #175 (đã có sẵn từ 2026-09-04 — upstream giờ trùng hành vi), #167 (esbuild đã là devDependency ở root; chỉ thêm test packaging). Không port: #168 credentialAccessor (xem notPorted).",
+  "_syncNote": "Đã review toàn bộ range 0899ed9c8..bb89d39c7 (5 commit sau v0.12.1). Port: #163 (parser <tool_use>/<tool_call>/<function_call>/<tool> -> packages/cli/src/vendors/kiro/tool-use-parser.ts; alias tên tool -> packages/cli/src/bridge/tool-names.ts nhưng có guard theo tool đã khai báo), #174 (bỏ lọc content frame trùng liên tiếp — đã kiểm chứng live 2026-10-08 là bug làm mất text; contextUsagePercentage trong tokenUsage; stopReason tường minh MAX_TOKENS/END_TURN/TOOL_USE và throw cho CONTENT_FILTERED/MODEL_CONTEXT_WINDOW_EXCEEDED/PAUSE_TURN), #175 (đã có sẵn từ 2026-09-04 — upstream giờ trùng hành vi), #167 (esbuild đã là devDependency ở root; chỉ thêm test packaging). Không port: #168 credentialAccessor (xem notPorted).",
   "pathMapping": {
-    "src/bracket-tool-parser.ts": "packages/kiro-core/src/bracket-tool-parser.ts",
-    "src/cache-estimator.ts": "packages/kiro-core/src/cache-estimator.ts",
-    "src/debug.ts": "packages/kiro-core/src/debug.ts",
-    "src/effort.ts": "packages/kiro-core/src/effort.ts",
-    "src/endpoints.ts": "packages/kiro-core/src/endpoints.ts",
-    "src/errors.ts": "packages/kiro-core/src/errors.ts",
-    "src/event-parser.ts": "packages/kiro-core/src/event-parser.ts",
-    "src/history-validator.ts": "packages/kiro-core/src/history-validator.ts",
-    "src/history.ts": "packages/kiro-core/src/history.ts",
-    "src/index.ts": "packages/kiro-core/src/index.ts",
-    "src/invoke-tool-parser.ts": "packages/kiro-core/src/invoke-tool-parser.ts",
-    "src/kiro-cli.ts": "packages/kiro-core/src/kiro-cli.ts",
-    "src/kiro-ide.ts": "packages/kiro-core/src/kiro-ide.ts",
-    "src/management.ts": "packages/kiro-core/src/management.ts",
-    "src/models.ts": "packages/kiro-core/src/models.ts",
-    "src/oauth.ts": "packages/kiro-core/src/oauth.ts",
-    "src/retry.ts": "packages/kiro-core/src/retry.ts",
-    "src/stream.ts": "packages/kiro-core/src/stream.ts",
-    "src/thinking-parser.ts": "packages/kiro-core/src/thinking-parser.ts",
-    "src/token-type.ts": "packages/kiro-core/src/token-type.ts",
-    "src/tokenizer.ts": "packages/kiro-core/src/tokenizer.ts",
-    "src/transform.ts": "packages/kiro-core/src/transform.ts",
-    "src/truncation.ts": "packages/kiro-core/src/truncation.ts",
-    "src/usage.ts": "packages/kiro-core/src/usage.ts",
-    "src/usage-tracking.ts": "packages/kiro-core/src/usage-tracking.ts",
-    "test/*.test.ts": "packages/kiro-core/test/*.test.ts",
-    "test/helpers/*": "packages/kiro-core/test/helpers/*",
-    "test/setup.ts": "packages/kiro-core/test/setup.ts",
-    "src/tool-use-parser.ts": "packages/kiro-core/src/tool-use-parser.ts",
-    "src/tool-name-aliases.ts": "packages/bridge-core/src/tool-names.ts"
+    "src/bracket-tool-parser.ts": "packages/cli/src/vendors/kiro/bracket-tool-parser.ts",
+    "src/cache-estimator.ts": "packages/cli/src/vendors/kiro/cache-estimator.ts",
+    "src/debug.ts": "packages/cli/src/vendors/kiro/debug.ts",
+    "src/effort.ts": "packages/cli/src/vendors/kiro/effort.ts",
+    "src/endpoints.ts": "packages/cli/src/vendors/kiro/endpoints.ts",
+    "src/errors.ts": "packages/cli/src/vendors/kiro/errors.ts",
+    "src/event-parser.ts": "packages/cli/src/vendors/kiro/event-parser.ts",
+    "src/history-validator.ts": "packages/cli/src/vendors/kiro/history-validator.ts",
+    "src/history.ts": "packages/cli/src/vendors/kiro/history.ts",
+    "src/index.ts": "packages/cli/src/vendors/kiro/index.ts",
+    "src/invoke-tool-parser.ts": "packages/cli/src/vendors/kiro/invoke-tool-parser.ts",
+    "src/kiro-cli.ts": "packages/cli/src/vendors/kiro/kiro-cli.ts",
+    "src/kiro-ide.ts": "packages/cli/src/vendors/kiro/kiro-ide.ts",
+    "src/management.ts": "packages/cli/src/vendors/kiro/management.ts",
+    "src/models.ts": "packages/cli/src/vendors/kiro/models.ts",
+    "src/oauth.ts": "packages/cli/src/vendors/kiro/oauth.ts",
+    "src/retry.ts": "packages/cli/src/vendors/kiro/retry.ts",
+    "src/stream.ts": "packages/cli/src/vendors/kiro/stream.ts",
+    "src/thinking-parser.ts": "packages/cli/src/vendors/kiro/thinking-parser.ts",
+    "src/token-type.ts": "packages/cli/src/vendors/kiro/token-type.ts",
+    "src/tokenizer.ts": "packages/cli/src/vendors/kiro/tokenizer.ts",
+    "src/transform.ts": "packages/cli/src/vendors/kiro/transform.ts",
+    "src/truncation.ts": "packages/cli/src/vendors/kiro/truncation.ts",
+    "src/usage.ts": "packages/cli/src/vendors/kiro/usage.ts",
+    "src/usage-tracking.ts": "packages/cli/src/vendors/kiro/usage-tracking.ts",
+    "test/*.test.ts": "packages/cli/test/vendors/kiro/*.test.ts",
+    "test/helpers/*": "packages/cli/test/vendors/kiro/helpers/*",
+    "test/setup.ts": "packages/cli/test/vendors/kiro/setup.ts",
+    "src/tool-use-parser.ts": "packages/cli/src/vendors/kiro/tool-use-parser.ts",
+    "src/tool-name-aliases.ts": "packages/cli/src/bridge/tool-names.ts"
   },
   "notPorted": [
     {
@@ -68,11 +68,11 @@
     },
     {
       "path": "test/stream.test.ts",
-      "reason": "Không port 1:1. packages/kiro-core/test/stream.test.ts là bộ test độc lập viết theo vocabulary neutral, phủ cùng module nhưng không cùng cấu trúc (upstream ~4400 dòng, bám vào Context/AssistantMessageEvent của pi, và dùng event 'error' trong khi bản port throw). Khi upstream đụng src/stream.ts: đọc test upstream để lấy ý định, rồi thêm case tương ứng vào bộ local thay vì copy."
+      "reason": "Không port 1:1. packages/cli/test/vendors/kiro/stream.test.ts là bộ test độc lập viết theo vocabulary neutral, phủ cùng module nhưng không cùng cấu trúc (upstream ~4400 dòng, bám vào Context/AssistantMessageEvent của pi, và dùng event 'error' trong khi bản port throw). Khi upstream đụng src/stream.ts: đọc test upstream để lấy ý định, rồi thêm case tương ứng vào bộ local thay vì copy."
     },
     {
       "path": "src/login.ts",
-      "reason": "Upstream login module. Bản port từng có bản đối ứng trong packages/omp-provider-kiro/src/auth.ts; gói đó đã bị xóa khi mọi host chuyển sang bundle cục bộ. Login giờ đi qua kiro-core host-auth (session kiro-cli / Kiro IDE + API key), không chạy PKCE — xem notPorted src/login-ui.ts."
+      "reason": "Upstream login module. Bản port từng có bản đối ứng trong packages/cli/src/adapters/omp-kiro/src/auth.ts; gói đó đã bị xóa khi mọi host chuyển sang bundle cục bộ. Login giờ đi qua kiro-core host-auth (session kiro-cli / Kiro IDE + API key), không chạy PKCE — xem notPorted src/login-ui.ts."
     },
     {
       "path": "test/login.test.ts",
@@ -128,42 +128,42 @@
     },
     {
       "path": "test/protocol-regressions.test.ts",
-      "reason": "Bám vào Context/AssistantMessageEvent của pi. Ý định được port thành nhóm 'explicit metadataEvent stop reasons' và test content frame trong packages/kiro-core/test/stream.test.ts."
+      "reason": "Bám vào Context/AssistantMessageEvent của pi. Ý định được port thành nhóm 'explicit metadataEvent stop reasons' và test content frame trong packages/cli/test/vendors/kiro/stream.test.ts."
     }
   ],
   "localOnly": [
-    "packages/kiro-core/src/types.ts",
-    "packages/kiro-core/src/blocks.ts",
-    "packages/kiro-core/src/cost.ts",
-    "packages/dsh-llm-kiro/src/**"
+    "packages/cli/src/vendors/kiro/types.ts",
+    "packages/cli/src/vendors/kiro/blocks.ts",
+    "packages/cli/src/vendors/kiro/cost.ts",
+    "packages/cli/src/adapters/dsh/kiro/**"
   ],
   "divergences": [
     {
-      "path": "packages/kiro-core/src/stream.ts",
+      "path": "packages/cli/src/vendors/kiro/stream.ts",
       "upstreamPath": "src/stream.ts",
       "since": "2026-09-04",
       "what": "Pass khôi phục tool call dạng text bị chặn khi model khai recoverTextToolCalls === false.",
       "why": "Cả upstream lẫn bản port đều set field này (false cho mọi model Claude) nhưng không đọc nó ở stream.ts. Hậu quả: prose chỉ *trích dẫn* cú pháp — model giải thích cách gọi tool — bị nâng thành tool call thật mà model chưa từng phát ra. Đúng thứ comment trong models.ts nói cần tránh.",
-      "risk": "ĐÃ HỘI TỤ: upstream #175 (bb89d39, 2026-10-02) sửa cùng bug theo cùng cách (gate trên recoverTextToolCalls !== false). Không còn là divergence về hành vi; giữ entry để ghi lịch sử. Test: packages/kiro-core/test/stream.test.ts, các case 'does not lift ... a native-tool-call model'."
+      "risk": "ĐÃ HỘI TỤ: upstream #175 (bb89d39, 2026-10-02) sửa cùng bug theo cùng cách (gate trên recoverTextToolCalls !== false). Không còn là divergence về hành vi; giữ entry để ghi lịch sử. Test: packages/cli/test/vendors/kiro/stream.test.ts, các case 'does not lift ... a native-tool-call model'."
     },
     {
-      "path": "packages/kiro-core/src/event-parser.ts, packages/kiro-core/src/stream.ts",
+      "path": "packages/cli/src/vendors/kiro/event-parser.ts, packages/cli/src/vendors/kiro/stream.ts",
       "upstreamPath": "src/event-parser.ts, src/stream.ts",
       "since": "2026-09-06",
       "what": "Frame `tokenUsage` (trong metadataEvent) đọc thêm cache token ở NHIỀU spelling (cacheReadInputTokens / cache_read_input_tokens / cacheReadTokens / cacheWriteInputTokens / cache_creation_input_tokens / cacheCreationInputTokens / cacheWriteTokens — upstream chỉ đọc 2 tên Smithy-modeled), validate mọi token count phải là số hữu hạn không âm, và log frame nguyên văn qua debugLog('response.usageRaw') khi KIRO_DEBUG=1. KiroUsage có thêm cacheRead?/cacheWrite? optional.",
       "why": "Schema `additionalModelRequestFieldsSchema` của Kiro đặt `additionalProperties: false` và chỉ cho phép thinking/output_config/max_tokens (Claude) hoặc reasoning (GPT) — không có đường nào gửi cache directive từ client. Đòn bẩy duy nhất còn lại là quan sát: trước thay đổi này provider vứt mọi tín hiệu cache và hardcode cacheRead/cacheWrite = 0, nên không ai biết Kiro có cache hay không. Optional (không phải 0) để phân biệt 'không cache' với 'service không nói gì'.",
-      "risk": "Nếu upstream thêm xử lý cache theo cách khác, đối chiếu trước khi port đè. Test giữ hành vi: packages/kiro-core/test/event-parser.test.ts (nhóm cache count) và packages/kiro-core/test/stream.test.ts ('surfaces cache counts', 'leaves cache counts absent')."
+      "risk": "Nếu upstream thêm xử lý cache theo cách khác, đối chiếu trước khi port đè. Test giữ hành vi: packages/cli/test/vendors/kiro/event-parser.test.ts (nhóm cache count) và packages/cli/test/vendors/kiro/stream.test.ts ('surfaces cache counts', 'leaves cache counts absent')."
     },
     {
-      "path": "packages/kiro-core/src/effort.ts",
+      "path": "packages/cli/src/vendors/kiro/effort.ts",
       "upstreamPath": "src/effort.ts",
       "since": "2026-09-06",
       "what": "fallbackKiroEffort match GPT bằng regex /(^|-)gpt-/ thay cho startsWith('openai-gpt'); GPT_EFFORT_VALUES thêm 'max'; CLAUDE_EXTENDED_EFFORT_MODELS thêm 'claude-opus-5'.",
       "why": "Catalog thật của Kiro (us-east-1, 2026-09-05) phục vụ GPT dưới tên trần `gpt-5.6-sol|terra|luna`, không còn `openai-gpt-5.6`. Prefix cũ không bao giờ khớp nên fallback ladder chết hoàn toàn với mọi model GPT hiện hành. Enum `reasoning.effort` thật là none/low/medium/high/xhigh/max — bản cũ thiếu 'max'.",
-      "risk": "Regex vẫn khớp tên cũ `openai-gpt-5.6` nên không phá tương thích. Test giữ hành vi: packages/kiro-core/test/models.test.ts, nhóm 'derives the GPT reasoning ladder' và 'does not mistake a non-GPT model'."
+      "risk": "Regex vẫn khớp tên cũ `openai-gpt-5.6` nên không phá tương thích. Test giữ hành vi: packages/cli/test/vendors/kiro/models.test.ts, nhóm 'derives the GPT reasoning ladder' và 'does not mistake a non-GPT model'."
     },
     {
-      "path": "packages/kiro-core/src/models.ts",
+      "path": "packages/cli/src/vendors/kiro/models.ts",
       "upstreamPath": "src/models.ts",
       "since": "2026-09-06",
       "what": "Bootstrap catalog thêm claude-opus-5, claude-opus-4.5, gpt-5.6-luna/sol/terra (15 -> 20 model).",
@@ -171,7 +171,7 @@
       "risk": "Không xóa claude-fable-5 dù không thấy trong catalog của tài khoản này: bằng chứng chỉ từ một account/một region, không đủ để kết luận model đã bị gỡ."
     },
     {
-      "path": "packages/kiro-core/src/stream.ts + request-builder.ts, response-stream.ts, response-assembler.ts, transport.ts",
+      "path": "packages/cli/src/vendors/kiro/stream.ts + request-builder.ts, response-stream.ts, response-assembler.ts, transport.ts",
       "upstreamPath": "src/stream.ts",
       "since": "2026-09-06",
       "what": "CẤU TRÚC LẠI TOÀN BỘ. streamKiro tách từ 809 dòng trong một generator thành 4 module: request-builder.ts (dựng KiroRequest, thuần tuý), response-stream.ts (đọc AWS event stream + timeout first-token/idle), response-assembler.ts (class KiroResponseAssembler: dựng block, recovery tool call dạng text, echo strip, usage, stopReason), transport.ts (abortableDelay, createResponseHeaderDeadline, logCapacityEvent). stream.ts còn 402 dòng, chỉ giữ setup + vòng retry HTTP + orchestration.",
@@ -179,7 +179,7 @@
       "risk": "ĐÂY LÀ DIVERGENCE ĐẮT NHẤT TRONG REPO. src/stream.ts là file upstream sửa nhiều nhất — 62 commit trong 12 tháng, gấp 2.3x file thứ nhì. Mỗi commit upstream chạm src/stream.ts từ nay phải được map thủ công sang đúng module trong 4 file trên; không còn đối chiếu 1:1 theo dòng được nữa. Bảng map vùng: dựng request -> request-builder.ts; framing/timeout -> response-stream.ts; block/thinking/tool-call/usage/stopReason -> response-assembler.ts; delay/deadline/capacity log -> transport.ts; còn lại (auth 403, capacity, rate limit, profile) -> stream.ts. Cân nhắc nghiêm túc việc bỏ sync tự động và chuyển sang chỉ port có chọn lọc theo bug/feature cụ thể."
     },
     {
-      "path": "packages/kiro-core/test/stream.test.ts",
+      "path": "packages/cli/test/vendors/kiro/stream.test.ts",
       "upstreamPath": "test/stream.test.ts",
       "since": "2026-09-06",
       "what": "Thêm makeRealBodyResponse dùng ReadableStream thật, và test 'reads a real ReadableStream body, taking its reader exactly once'.",
@@ -187,15 +187,15 @@
       "risk": "Không có; test này chỉ chặt hơn bản cũ."
     },
     {
-      "path": "packages/kiro-core/src/stream.ts",
+      "path": "packages/cli/src/vendors/kiro/stream.ts",
       "upstreamPath": "src/stream.ts",
       "since": "2026-09-06",
       "what": "Bỏ marker <thinking_mode>/<max_thinking_length> khi request đã gửi field `thinking` của catalog (Claude có schema + có effort). Vẫn giữ marker cho model không có effort schema, cho Claude không chọn effort, và không đụng tới GPT (field `reasoning`).",
       "why": "Trùng lặp: marker nói lại bằng prose đúng thứ field `thinking` đã nói, và nhét budget phụ thuộc effort vào đầu system prompt. Đo thật 2026-09-06 (claude-sonnet-5, effort high): bỏ marker vẫn giữ nguyên thinking stream (1 block, độ dài tương đương).",
-      "risk": "KHÔNG phải tối ưu cache — giả thuyết ban đầu đã bị chính phép đo bác bỏ. Kiro có cache prefix server-side (lặp prefix ~0.035 credit so với ~0.066 khi mới), nhưng đổi effort vẫn miss dù system prompt giống hệt từng byte, và mỗi effort warm entry riêng: effort nằm trong additionalModelRequestFields nên là một phần cache key bất kể prompt. Đừng port thay đổi này với lý do tiết kiệm cache. Test: packages/kiro-core/test/stream.test.ts, describe 'legacy thinking markers'."
+      "risk": "KHÔNG phải tối ưu cache — giả thuyết ban đầu đã bị chính phép đo bác bỏ. Kiro có cache prefix server-side (lặp prefix ~0.035 credit so với ~0.066 khi mới), nhưng đổi effort vẫn miss dù system prompt giống hệt từng byte, và mỗi effort warm entry riêng: effort nằm trong additionalModelRequestFields nên là một phần cache key bất kể prompt. Đừng port thay đổi này với lý do tiết kiệm cache. Test: packages/cli/test/vendors/kiro/stream.test.ts, describe 'legacy thinking markers'."
     },
     {
-      "path": "packages/kiro-core/src/response-assembler.ts (comment), README.md",
+      "path": "packages/cli/src/vendors/kiro/response-assembler.ts (comment), README.md",
       "upstreamPath": "src/stream.ts",
       "since": "2026-09-06",
       "what": "Ghi lại kết quả kiểm chứng heuristic stopReason. KHÔNG đổi logic.",
@@ -203,15 +203,15 @@
       "risk": "Không có thay đổi hành vi. Nếu Kiro ngừng gửi contextUsage, response.done đã log receivedContextUsage để phát hiện."
     },
     {
-      "path": "packages/kiro-core/src/kiro-cli.ts, models.ts, types.ts",
+      "path": "packages/cli/src/vendors/kiro/kiro-cli.ts, models.ts, types.ts",
       "upstreamPath": "src/kiro-cli.ts, src/models.ts",
       "since": "2026-09-06",
       "what": "getKiroCliModelRates() đọc `kiro-cli chat --list-models --format json` lấy rate_multiplier/rate_unit; mapKiroCatalogModels nhận thêm param `rates` (vẫn pure) và gắn vào KiroModelSpec.rateMultiplier/rateUnit; updateKiroModelsCache truyền rates vào.",
       "why": "Management catalog KHÔNG có thông tin chi phí, và Kiro không publish giá per-token — cost luôn là ZERO_COST. kiro-cli là nguồn duy nhất công bố trọng số tính tiền (0.05 qwen -> 2.4 gpt-5.6-sol). Hai nguồn bù nhau: management cho effort schema + maxOutputTokens, kiro-cli cho rate. Cố ý KHÔNG map rate vào `cost`: cost là USD/triệu token, rate là hệ số credit — nhét vào sẽ khiến host hiển thị '$2.2/1M tokens'.",
-      "risk": "Phụ thuộc output format của binary ngoài. Mọi lỗi (thiếu kiro-cli, JSON hỏng, entry không hợp lệ) đều degrade về 'không biết rate' chứ không phá refresh catalog. Bootstrap list cố ý không hardcode rate: pricing dễ đổi, absent tốt hơn sai. Test: packages/kiro-core/test/kiro-cli-rates.test.ts và models.test.ts ('attaches billing weights')."
+      "risk": "Phụ thuộc output format của binary ngoài. Mọi lỗi (thiếu kiro-cli, JSON hỏng, entry không hợp lệ) đều degrade về 'không biết rate' chứ không phá refresh catalog. Bootstrap list cố ý không hardcode rate: pricing dễ đổi, absent tốt hơn sai. Test: packages/cli/test/vendors/kiro/kiro-cli-rates.test.ts và models.test.ts ('attaches billing weights')."
     },
     {
-      "path": "packages/kiro-core/src/models.ts (KIRO_MANAGEMENT_CACHE_PATH)",
+      "path": "packages/cli/src/vendors/kiro/models.ts (KIRO_MANAGEMENT_CACHE_PATH)",
       "upstreamPath": "src/models.ts",
       "since": "2026-09-23",
       "what": "Giữ cache catalog ở ~/.ns-kiro-provider-models-cache.json; upstream 0.12.0 dời sang ~/.pi/agent/kiro-management-models-cache.json.",
@@ -219,55 +219,55 @@
       "risk": "Không đổi path khi port thay đổi models.ts của upstream. Nếu upstream đổi schema cache, đối chiếu KIRO_MANAGEMENT_CACHE_VERSION."
     },
     {
-      "path": "packages/kiro-core/src/types.ts (KiroStreamEvent done.errorMessage), packages/omp-provider/src/adapter.ts, packages/dsh-llm-kiro/src/adapter.ts",
+      "path": "packages/cli/src/vendors/kiro/types.ts (KiroStreamEvent done.errorMessage), packages/cli/src/adapters/omp/adapter.ts, packages/cli/src/adapters/dsh/kiro/adapter.ts",
       "upstreamPath": "src/stream.ts (AssistantMessage diagnostics)",
       "since": "2026-09-23",
       "what": "Diagnostic terminal (retry cạn cho empty/echo, tool call bị drop do args không parse) đi qua field `errorMessage` trên event `done` thay vì channel `AssistantMessage.diagnostics` của pi-ai. OMP map thẳng sang output.errorMessage; dsh nhét vào finish.replayState.response vì FinishReason không có field message cho reason thành công. KiroApiError throw trực tiếp từ generator (upstream encode vào stream event).",
       "why": "Repo không dùng pi-ai diagnostics; `done` là event terminal duy nhất cả hai host đều đọc. wording giữ nguyên nguyên tắc upstream: không chứa pattern retryable (không số HTTP trần, tên tool mã hoá A-P/SHA-256).",
-      "risk": "Nếu upstream thêm diagnostic kind mới, map sang errorMessage hoặc event mới — đừng để nó chết lặng. Test: packages/kiro-core/test/stream.test.ts nhóm 'errorMessage'."
+      "risk": "Nếu upstream thêm diagnostic kind mới, map sang errorMessage hoặc event mới — đừng để nó chết lặng. Test: packages/cli/test/vendors/kiro/stream.test.ts nhóm 'errorMessage'."
     },
     {
-      "path": "packages/kiro-core/src/stream.ts (usageTracking), packages/kiro-core/src/usage-tracking.ts, cache-estimator.ts",
+      "path": "packages/cli/src/vendors/kiro/stream.ts (usageTracking), packages/cli/src/vendors/kiro/usage-tracking.ts, cache-estimator.ts",
       "upstreamPath": "src/stream.ts, src/usage-tracking.ts, src/cache-estimator.ts, src/footer*.ts",
       "since": "2026-09-23",
       "what": "Estimate chỉ chạy khi host truyền KiroStreamRequest.usageTracking (opt-in, mặc định KIRO_USAGE_TRACKING_DISABLED). Không có loadKiroUsageTracking — host tự resolve settings rồi truyền resolveKiroUsageTracking(section). Upstream đọc ~/.pi/agent/settings.json trong extension.",
       "why": "kiro-core host-neutral: không đọc file của host cụ thể. OMP chưa truyền usageTracking nên estimation mặc định tắt — đúng ý upstream (opt-in). dsh-llm-kiro bật estimateCacheUsage vì harness vẽ 'Cache hit 0%' khi cacheReadTokens vắng, trong khi Kiro không báo counter. Dollar estimate vẫn tắt.",
-      "risk": "Khi một host muốn bật, nó resolve section 'usageTracking' của chính nó qua resolveKiroUsageTracking rồi truyền vào request. Test: packages/kiro-core/test/usage-tracking.test.ts, cache-estimator.test.ts, stream.test.ts (nhóm estimate), packages/dsh-llm-kiro/test/adapter.test.ts."
+      "risk": "Khi một host muốn bật, nó resolve section 'usageTracking' của chính nó qua resolveKiroUsageTracking rồi truyền vào request. Test: packages/cli/test/vendors/kiro/usage-tracking.test.ts, cache-estimator.test.ts, stream.test.ts (nhóm estimate), packages/cli/test/adapters/dsh/kiro/adapter.test.ts."
     },
     {
-      "path": "packages/kiro-core/src/kiro-cli.ts (getKiroCliDbPath)",
+      "path": "packages/cli/src/vendors/kiro/kiro-cli.ts (getKiroCliDbPath)",
       "upstreamPath": "src/kiro-cli.ts",
       "since": "2026-09-26",
       "what": "Trên Windows, dò lần lượt %LOCALAPPDATA%\\Kiro-Cli\\data.sqlite3 rồi mới tới %APPDATA%\\kiro-cli\\data.sqlite3 (layout cũ); trước đây chỉ đọc path Roaming.",
       "why": "kiro-cli 2.x đặt home — store SQLite gồm cả token — dưới %LOCALAPPDATA%\\Kiro-Cli, cạnh binary mà installer bung ra; trên máy có CLI này %APPDATA%\\kiro-cli không tồn tại. Đọc sai path nghĩa là resolveKiroCredentials() trả undefined dù kiro-cli đã login, và mọi request rơi về token cũ trong store của host -> 403 ListAvailableProfiles (probe us-east-1 rồi eu-central-1) dù model vẫn hiện trong /model. Upstream dính y hệt (kiểm 2026-09-26): cùng một nhánh win32, chỉ đọc path Roaming.",
-      "risk": "Nếu upstream sửa path theo cách khác (ví dụ đọc KIRO_HOME/KIRO_DATA_DIR mà binary kiro-cli có hỗ trợ), đối chiếu trước khi port đè. Giữ hành vi bằng packages/kiro-core/test/kiro-cli-store-path.test.ts (mock node:os theo platform, phủ cả macOS/Linux)."
+      "risk": "Nếu upstream sửa path theo cách khác (ví dụ đọc KIRO_HOME/KIRO_DATA_DIR mà binary kiro-cli có hỗ trợ), đối chiếu trước khi port đè. Giữ hành vi bằng packages/cli/test/vendors/kiro/kiro-cli-store-path.test.ts (mock node:os theo platform, phủ cả macOS/Linux)."
     },
     {
-      "path": "packages/kiro-core/src/oauth.ts (refreshKiroTokenInternal, resolveKiroCredentials)",
+      "path": "packages/cli/src/vendors/kiro/oauth.ts (refreshKiroTokenInternal, resolveKiroCredentials)",
       "upstreamPath": "src/oauth.ts",
       "since": "2026-09-26",
       "what": "Session kiro-cli được dùng và refresh TRƯỚC session của Kiro IDE; một credential chỉ bị thay bằng session của chính login đó (so khớp refresh token), credential không thuộc store nào thì theo KIRO_AUTH_SOURCE (mặc định cli, giá trị `ide` đảo thứ tự). Thêm env KIRO_AUTH_SOURCE + export resolveKiroAuthSource/KiroAuthSource. Lần refresh của login IDE không ghi ngược vào store kiro-cli nữa.",
       "why": "Upstream ưu tiên IDE: `if (idc) { const ideCreds = getKiroIdeCredentials(); if (ideCreds) return ideCreds; }` rồi mới tới CLI, và resolveKiroCredentials() lấy `getKiroCliCredentials() ?? getKiroIdeCredentials()` nên session IDE *fresh* thắng session kiro-cli đã hết hạn. Hai store là hai login IdC khác nhau có thể thuộc hai user của cùng một Kiro profile: trên máy anh.le, IDE là user đã hết MONTHLY_REQUEST_COUNT còn kiro-cli còn >3k credit (đã đo: cùng ARN profile, token IDE ~429 'You have reached the limit', token kiro-cli chạy tốt). Hậu quả: request đổi user khi token kiro-cli hết hạn (1h), và credential host lưu bị 'di cư' sang user của IDE nên panel usage hiện quota của account khác.",
-      "risk": "Nếu upstream đổi thứ tự ưu tiên theo cách khác (hoặc thêm option tương đương), đối chiếu trước khi port đè — đừng để mất tính chất 'không tự đổi user giữa session'. Giữ hành vi bằng packages/kiro-core/test/oauth.test.ts, describe 'sign-in source' (5 case, đều fail trên code cũ)."
+      "risk": "Nếu upstream đổi thứ tự ưu tiên theo cách khác (hoặc thêm option tương đương), đối chiếu trước khi port đè — đừng để mất tính chất 'không tự đổi user giữa session'. Giữ hành vi bằng packages/cli/test/vendors/kiro/oauth.test.ts, describe 'sign-in source' (5 case, đều fail trên code cũ)."
     },
     {
-      "path": "packages/kiro-core/src/transform.ts (toKiroToolName, kiroToolNameAliases, toKiroInputSchema, toKiroToolDescription, toKiroToolUseId), request-builder.ts, response-assembler.ts, stream.ts",
+      "path": "packages/cli/src/vendors/kiro/transform.ts (toKiroToolName, kiroToolNameAliases, toKiroInputSchema, toKiroToolDescription, toKiroToolUseId), request-builder.ts, response-assembler.ts, stream.ts",
       "upstreamPath": "src/transform.ts, src/stream.ts",
       "since": "2026-09-27",
       "what": "Tên tool được sanitize về [a-zA-Z0-9_-]{1,64} (hậu tố hash khi phải viết lại) ở spec catalog lẫn history toolUses; response map ngược wire->tên gốc qua kiroToolNameAliases truyền vào KiroResponseAssembler. Schema parameters thiếu `type` được điền `{type:\"object\"}`; parameters không phải object -> `{type:\"object\",properties:{}}`. Spec `description` rỗng/không phải string được omit/String() hoá; `name`/`toolUseId` không phải string được String() hoá trước khi test pattern.",
       "why": "Kiro reject 400 REQUEST_BODY_INVALID 'Invalid tool use format' trên mọi name ngoài pattern (đã probe live: `mcp:fs:read`, `a.b`, space, unicode, >64 ký tự đều fail; digit đầu/hyphen/underscore/64 ký tự OK) — host có tool kiểu MCP (`server:tool`, `server.tool`) fail ngay turn đầu (issue #15). Schema `{}` cũng 400 (Bedrock đòi root `type: object`). Probe tiếp 2026-09-27: `description:\"\"` bị reject đúng message đó trong khi key vắng/null/whitespace đều OK — MCP tool không description mà host fill \"\" fail ngay turn đầu; name/toolUseId non-string cũng rơi vào lỗi tương tự khi truyền nguyên. Upstream truyền nguyên name/parameters/description (kiểm 2026-09-27) nên dính cùng lỗi.",
-      "risk": "Nếu upstream tự sanitize theo scheme khác, đối chiếu để không đổi wire name đã phát hành (history cũ tham chiếu alias cũ vẫn phải giải được) — hash-suffix scheme là deterministic nên port chỉ cần giữ cùng hàm. Giữ hành vi bằng packages/kiro-core/test/transform.test.ts (toKiroToolName/kiroToolNameAliases) và stream.test.ts ('wire-legal spec name')."
+      "risk": "Nếu upstream tự sanitize theo scheme khác, đối chiếu để không đổi wire name đã phát hành (history cũ tham chiếu alias cũ vẫn phải giải được) — hash-suffix scheme là deterministic nên port chỉ cần giữ cùng hàm. Giữ hành vi bằng packages/cli/test/vendors/kiro/transform.test.ts (toKiroToolName/kiroToolNameAliases) và stream.test.ts ('wire-legal spec name')."
     },
     {
-      "path": "packages/bridge-core/src/tool-names.ts, packages/kiro-core/src/response-assembler.ts",
+      "path": "packages/cli/src/bridge/tool-names.ts, packages/cli/src/vendors/kiro/response-assembler.ts",
       "upstreamPath": "src/tool-name-aliases.ts, src/stream.ts (emitToolCall)",
       "since": "2026-10-08",
       "what": "normalizeToolName(name, declared) (bridge-core, áp qua withDeclaredToolNames trên stream trung lập) chỉ đổi tên khi host có khai báo tool, tên model phát ra KHÔNG nằm trong số đó, và đích alias CÓ nằm trong số đó. Upstream normalizeToolName(name) đổi vô điều kiện sang tên built-in của pi.",
       "why": "kiro-core phục vụ cả OMP lẫn DeepSeek Harness. Đổi vô điều kiện sẽ định tuyến sai tool thật tên read_file (MCP, dsh) sang `read`, và vô ích với host không có `read`. Bảng alias giữ nguyên của upstream.",
-      "risk": "Nếu upstream mở rộng bảng alias, chép thêm key; đừng bỏ guard. Test: packages/bridge-core/test/tool-names.test.ts; kiro-core/test/stream.test.ts chỉ còn khẳng định core báo đúng tên wire."
+      "risk": "Nếu upstream mở rộng bảng alias, chép thêm key; đừng bỏ guard. Test: packages/cli/test/bridge/tool-names.test.ts; packages/cli/test/vendors/kiro/stream.test.ts chỉ còn khẳng định core báo đúng tên wire."
     },
     {
-      "path": "packages/kiro-core/src/response-assembler.ts, stream.ts (degenerate retry)",
+      "path": "packages/cli/src/vendors/kiro/response-assembler.ts, stream.ts (degenerate retry)",
       "upstreamPath": "src/stream.ts",
       "since": "2026-10-08",
       "what": "stopReason tường minh của metadataEvent quyết định stopReason và các lỗi terminal, nhưng KHÔNG tắt retry empty/echo. Upstream #174 đặt degenerate = !explicitStop && …",

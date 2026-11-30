@@ -11,7 +11,7 @@ const MAX_USAGE_DAYS = 30;
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const CACHE_SOURCES = new Set(['wire', 'credits', 'credits-capped', 'none']);
 const PER_MILLION = 1_000_000;
-// One credit unit for every vendor: packages/kiro-core/src/usage-tracking.ts:8.
+// One credit unit for every vendor: packages/cli/src/vendors/kiro/usage-tracking.ts:8.
 const USD_PER_CREDIT = 0.04;
 const NATIVE_CREDIT_UNITS = new Set(['credit', 'credits']);
 /**
@@ -65,7 +65,7 @@ const MODEL_RATES = {
 const VENDOR_PROVIDERS = { grok: 'xai', kiro: 'anthropic', deepseek: 'deepseek', openai: 'openai' };
 
 /**
- * Qoder serves opaque ids. packages/qoder-core/src/catalog.ts:81 states
+ * Qoder serves opaque ids. packages/cli/src/vendors/qoder/catalog.ts:81 states
  * `dfmodel: "DeepSeek-Flash"`, so that alias resolves to a real price. The other
  * aliases name a tier, not a model, so they keep no rate and report zero cost
  * rather than a guessed number.

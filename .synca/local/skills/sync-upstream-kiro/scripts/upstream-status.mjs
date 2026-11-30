@@ -71,7 +71,7 @@ const piCoupled = (path) => {
 const localTarget = (path) => {
   if (mapping[path]) return mapping[path];
   const m = path.match(/^test\/(.+)$/);
-  if (m) return `packages/kiro-core/test/${m[1]}`;
+  if (m) return `packages/cli/test/vendors/kiro/${m[1]}`;
   return null;
 };
 
@@ -126,6 +126,6 @@ if (missingLocal.size > 0) {
   console.log();
 }
 
-console.log("PI-COUPLED = phải dịch vocabulary sang packages/kiro-core/src/types.ts, xem bảng ở SKILL.md.");
+console.log("PI-COUPLED = phải dịch vocabulary sang packages/cli/src/vendors/kiro/types.ts, xem bảng ở SKILL.md.");
 console.log(`Ngữ cảnh PR: gh pr list --repo mikeyobrien/pi-provider-kiro --state merged --limit 20`);
 console.log(`Trình bảng triage cho user và chờ duyệt trước khi sửa code.`);
