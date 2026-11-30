@@ -27,7 +27,13 @@ export {
   qoderModelsFromModelInfos,
   readQoderCatalog,
 } from "./catalog.js";
-export { QODER_LOGIN_MESSAGE, QoderApiError, QoderAuthError } from "./errors.js";
+export {
+  QODER_LOGIN_MESSAGE,
+  QODER_MODEL_BUSY_CODE,
+  QoderApiError,
+  QoderAuthError,
+  QoderModelBusyError,
+} from "./errors.js";
 export {
   fetchQoderModels,
   type QoderModelList,

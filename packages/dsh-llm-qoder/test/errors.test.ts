@@ -1,5 +1,5 @@
 import { CONTEXT_WINDOW_EXCEEDED_CODE } from "@deepseek-ai/dsh-llm";
-import { QoderApiError } from "ns-qoder-core";
+import { QoderApiError, QoderModelBusyError } from "ns-qoder-core";
 import { describe, expect, it } from "vitest";
 import { toLlmError } from "../src/errors.js";
 
@@ -21,5 +21,11 @@ describe("toLlmError", () => {
   it("leaves the model server's generic HTTP 500 as a provider error", () => {
     const error = new QoderApiError('Qoder model server returned HTTP 500: {"error":"internal server error"}');
     expect(toLlmError(error).code).toBe("PROVIDER_ERROR");
+  });
+
+  it("classifies a busy model as overloaded and keeps the wait the server asked for", () => {
+    const error = toLlmError(new QoderModelBusyError(2000));
+    expect(error.code).toBe("OVERLOADED");
+    expect(error.failure.providerRetryAfterMs).toBe(2000);
   });
 });

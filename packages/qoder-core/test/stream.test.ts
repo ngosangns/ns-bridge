@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { QoderApiError } from "../src/errors.js";
+import { QoderApiError, QoderModelBusyError } from "../src/errors.js";
 import { streamQoder } from "../src/stream.js";
 import type { QoderStreamEvent } from "../src/types.js";
 
@@ -51,6 +51,25 @@ function textOf(events: readonly QoderStreamEvent[], type: "text_delta" | "think
     .filter((event): event is Extract<QoderStreamEvent, { type: typeof type }> => event.type === type)
     .map((event) => event.delta)
     .join("");
+}
+
+const QUEUE_STATUS = {
+  isQueued: false,
+  modelKey: "kmodel_latest",
+  queueCount: 0,
+  queueType: "p0",
+  retryAfterSeconds: 2,
+  serviceAvailable: true,
+  waitTime: 0,
+};
+
+/** The live shape: a JSON string whose `message` is the queue status JSON. */
+function busyReply(): string {
+  return JSON.stringify({
+    code: "10605",
+    message: JSON.stringify(QUEUE_STATUS),
+    subCode: "RESOURCE_BUSY",
+  });
 }
 
 describe("qoder wire stream", () => {
@@ -210,6 +229,46 @@ describe("qoder wire stream", () => {
       await expect(events.next()).rejects.toSatisfy(
         (error: unknown) => error instanceof QoderApiError && /Signature invalid/.test(error.message),
       );
+    } finally {
+      if (previous === undefined) delete process.env.QODER_CONFIG_DIR;
+      else process.env.QODER_CONFIG_DIR = previous;
+    }
+  });
+
+  it.each([
+    ["nested under a 403 envelope", { code: "403", message: busyReply() }, 2000],
+    ["as the outer code", { code: "10605", message: JSON.stringify(QUEUE_STATUS) }, 2000],
+    [
+      "with a fractional wait",
+      { code: "10605", message: JSON.stringify({ ...QUEUE_STATUS, retryAfterSeconds: 1.2 }) },
+      1200,
+    ],
+    ["with no wait in the reply", { code: "10605", message: "model queued" }, 2000],
+  ])("reports a model-busy reply %s as a retryable busy error", async (_name, body, retryAfterMs) => {
+    const previous = process.env.QODER_CONFIG_DIR;
+    process.env.QODER_CONFIG_DIR = "/tmp/ns-qoder-no-store";
+    const envelope = JSON.stringify({
+      body: JSON.stringify(body),
+      statusCodeValue: 403,
+      statusCode: "FORBIDDEN",
+    });
+    try {
+      const events = streamQoder({
+        model: "efficient",
+        messages: MESSAGES,
+        auth: AUTH,
+        fetchImpl: async () => new Response(wireText([envelope]), { status: 200 }),
+      });
+      await expect(events.next()).rejects.toSatisfy((error: unknown) => {
+        if (!(error instanceof QoderModelBusyError) || error.retryAfterMs !== retryAfterMs) return false;
+        // Hosts classify by text: no auth word, a transient phrase, and both retry-after forms.
+        return (
+          !/\b(?:401|403|unauthorized|forbidden|authentication)\b/i.test(error.message) &&
+          /service temporarily unavailable/i.test(error.message) &&
+          error.message.includes(`retry-after-ms=${retryAfterMs}`) &&
+          error.message.includes(`Please retry in ${retryAfterMs / 1000}s`)
+        );
+      });
     } finally {
       if (previous === undefined) delete process.env.QODER_CONFIG_DIR;
       else process.env.QODER_CONFIG_DIR = previous;

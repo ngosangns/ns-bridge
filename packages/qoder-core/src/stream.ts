@@ -5,7 +5,13 @@ import { randomUUID } from "node:crypto";
 import { recordUsage } from "ns-core-utils";
 import { qoderConfigDir, type ResolvedQoderAuth, requireQoderAuth } from "./auth.js";
 import { QODER_DEFAULT_CONTEXT_WINDOW, QODER_DEFAULT_MAX_TOKENS, resolveQoderModelSpec } from "./catalog.js";
-import { QODER_LOGIN_MESSAGE, QoderApiError, QoderAuthError } from "./errors.js";
+import {
+  QODER_LOGIN_MESSAGE,
+  QODER_MODEL_BUSY_CODE,
+  QoderApiError,
+  QoderAuthError,
+  QoderModelBusyError,
+} from "./errors.js";
 import { toQoderWireMessages } from "./prompt.js";
 import { createWireReduceState, finishWireReduce, reduceWireChunk } from "./reduce.js";
 import { qoderSessionId } from "./session.js";
@@ -217,19 +223,56 @@ async function responseError(response: Response): Promise<Error> {
   return new QoderApiError(`Qoder model server returned HTTP ${response.status}${suffix}`);
 }
 
+const MODEL_BUSY_DEFAULT_RETRY_MS = 2000;
+const MODEL_BUSY_MAX_DEPTH = 4;
+
+/**
+ * The busy reply nests: the envelope body is `{code:"403",message:"<json>"}`,
+ * whose message is `{code:"10605",message:"<queue status json>"}`, and the
+ * queue status carries `retryAfterSeconds`. Walk the `message` chain and
+ * return the wait when any level has the busy code.
+ */
+function modelBusyRetryMs(body: unknown): number | undefined {
+  let busy = false;
+  let retryAfterMs: number | undefined;
+  let layer = body;
+  for (let depth = 0; depth < MODEL_BUSY_MAX_DEPTH && layer && typeof layer === "object"; depth++) {
+    const record = layer as Record<string, unknown>;
+    if (String(record.code) === QODER_MODEL_BUSY_CODE) busy = true;
+    const seconds = record.retryAfterSeconds;
+    if (typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0)
+      retryAfterMs = Math.ceil(seconds * 1000);
+    if (typeof record.message !== "string") break;
+    try {
+      layer = JSON.parse(record.message);
+    } catch {
+      break;
+    }
+  }
+  return busy ? (retryAfterMs ?? MODEL_BUSY_DEFAULT_RETRY_MS) : undefined;
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 /** The agent SSE wraps each OpenAI chunk in `{body, statusCodeValue}`. */
 function unwrapWireChunk(chunk: unknown): unknown {
   if (!chunk || typeof chunk !== "object" || Array.isArray(chunk)) return chunk;
   const record = chunk as Record<string, unknown>;
   if (typeof record.statusCodeValue !== "number" || typeof record.body !== "string") return chunk;
   if (record.statusCodeValue !== 200) {
-    let detail = "";
-    try {
-      const inner = JSON.parse(record.body) as { message?: unknown };
-      if (typeof inner.message === "string") detail = inner.message.slice(0, 200);
-    } catch {
-      // The status line is enough when the envelope body is not JSON.
-    }
+    const parsedBody = parseJson(record.body);
+    // A busy model is a queue signal, not a permission error, even though the
+    // envelope arrives as FORBIDDEN. The host retries on this error's text.
+    const busyMs = modelBusyRetryMs(parsedBody);
+    if (busyMs !== undefined) throw new QoderModelBusyError(busyMs);
+    const message = (parsedBody as { message?: unknown } | null | undefined)?.message;
+    const detail = typeof message === "string" ? message.slice(0, 200) : "";
     const status = typeof record.statusCode === "string" ? record.statusCode : String(record.statusCodeValue);
     // The server names an oversized body PAYLOAD_TOO_LARGE. Phrase it as a
     // context overflow so a host that compacts on that wording retries smaller.
@@ -240,11 +283,7 @@ function unwrapWireChunk(chunk: unknown): unknown {
     }
     throw new QoderApiError(`Qoder model server rejected the request (${status}${detail ? `: ${detail}` : ""})`);
   }
-  try {
-    return JSON.parse(record.body);
-  } catch {
-    return undefined;
-  }
+  return parseJson(record.body);
 }
 
 /**
