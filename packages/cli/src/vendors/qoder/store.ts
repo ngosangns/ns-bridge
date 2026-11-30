@@ -89,7 +89,7 @@ const wasmGlobal = globalThis as unknown as {
 };
 
 // This wasm hardcodes externref 1024 as `undefined`. A 128-slot table makes
-// signing clone that index and trap. qodercli 1.1.83 uses the same layout.
+// signing clone that index and trap. qodercli 1.1.83 and 1.1.101 use the same layout.
 const HEAP_RESERVED = 1028;
 const HEAP: unknown[] = new Array(1024).fill(undefined);
 HEAP.push(undefined, null, true, false);

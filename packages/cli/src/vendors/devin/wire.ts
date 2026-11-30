@@ -24,9 +24,9 @@ const DEVIN_LOCALE = "en";
 const DEVIN_CLI_METADATA = {
   ideName: "devin-cli",
   ideType: "chisel",
-  ideVersion: "3000.11.3",
+  ideVersion: "3000.11.92",
   extensionName: "chisel",
-  extensionVersion: "3000.11.3",
+  extensionVersion: "3000.11.92",
   locale: DEVIN_LOCALE,
   os: DEVIN_OS,
 } as const;
