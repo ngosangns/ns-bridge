@@ -155,7 +155,7 @@ describe("planHostCommands guards", () => {
 
   it("sweeps every discovered profile without --profile, desktop included via pnpm", () => {
     const { paths, home } = tree();
-    const alpha = makeProfile(home, "alpha");
+    makeProfile(home, "alpha");
     const desktop = makeProfile(home, "desktop");
     makeProfile(home, "desktop.bak-20260101"); // backup copies stay untouched
     mkdirSync(join(home, ".dsh", "profiles", "node_modules"), { recursive: true });

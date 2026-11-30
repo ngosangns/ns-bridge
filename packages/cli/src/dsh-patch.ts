@@ -162,7 +162,7 @@ export function setDshPluginEnabled(raw: string, provider: ProviderName, enabled
       lines.splice(override.start, override.end - override.start);
       changed = true;
     }
-  } else if (!override || !override.disabled) {
+  } else if (!override?.disabled) {
     if (override) lines.splice(override.start, override.end - override.start);
     const body = lines.join("\n").replace(/\s+$/, "");
     return `${body}\n\n${[`- id: ${DSH_ID[provider]}`, "  disabled: true"].join("\n")}\n`;
