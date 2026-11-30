@@ -10,15 +10,16 @@
 // reads and refreshes them rather than running its own interactive login.
 
 import { formatSafeError } from "./debug.js";
-import { getKiroEndpoints } from "./endpoints.js";
+import { BUILDER_ID_PROFILE_ARN, BUILDER_ID_START_URL, getKiroEndpoints, normalizeRegion } from "./endpoints.js";
+
+export { BUILDER_ID_PROFILE_ARN, BUILDER_ID_START_URL };
+
 import { KIRO_USER_AGENTS, kiroFetch, kiroSdkUserAgent } from "./http.js";
 import { getKiroCliCredentials, getKiroCliCredentialsAllowExpired } from "./kiro-cli.js";
 import { getKiroIdeCredentials, getKiroIdeCredentialsAllowExpired } from "./kiro-ide.js";
 import { isApiKey, kiroAuthHeaders } from "./token-type.js";
 
 export const SSO_OIDC_ENDPOINT = "https://oidc.us-east-1.amazonaws.com";
-export const BUILDER_ID_START_URL = "https://view.awsapps.com/start";
-export const BUILDER_ID_PROFILE_ARN = "arn:aws:codewhisperer:us-east-1:638616132270:profile/AAAACCCCXXXX";
 export const KIRO_DESKTOP_REFRESH_URL = "https://prod.{region}.auth.desktop.kiro.dev/refreshToken";
 export const SSO_SCOPES = [
   "codewhisperer:completions",
@@ -275,7 +276,7 @@ async function refreshKiroTokenDirectInProcess(credentials: KiroCredentials): Pr
   const parts = credentials.refresh.split("|");
   const refreshToken = parts[0] ?? "";
   const authMethod = (parts[parts.length - 1] ?? "idc") as KiroAuthMethod;
-  const region = credentials.region || "us-east-1";
+  const region = normalizeRegion(credentials.region) ?? "us-east-1";
 
   if (authMethod === "apikey") return credentials;
 

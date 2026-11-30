@@ -14,7 +14,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function makeTokenDb(profileArn?: string, authMethod: "idc" | "desktop" = "idc"): string {
+function makeTokenDb(
+  profileArn?: string,
+  authMethod: "idc" | "desktop" = "idc",
+  extra: Record<string, unknown> = {},
+): string {
   tempDir = mkdtempSync(join(tmpdir(), "kiro-cli-test-"));
   const dbPath = join(tempDir, "data.sqlite3");
   const db = new DatabaseSync(dbPath);
@@ -25,6 +29,7 @@ function makeTokenDb(profileArn?: string, authMethod: "idc" | "desktop" = "idc")
     region: "eu-central-1",
     expires_at: new Date(Date.now() + 3600000).toISOString(),
     ...(profileArn ? { profile_arn: profileArn } : {}),
+    ...extra,
   });
   const key = authMethod === "idc" ? "kirocli:odic:token" : "kirocli:social:token";
   db.prepare(`INSERT INTO auth_kv (key, value) VALUES (?, ?)`).run(key, token);
@@ -59,6 +64,55 @@ describe("tryKiroCliToken (#110)", () => {
     const dbPath = makeTokenDb(undefined, "idc");
     const result = tryKiroCliToken(dbPath, "kirocli:odic:token", "idc");
     expect(result?.profileArn).toBeUndefined();
+  });
+});
+
+describe("Builder ID and region handling", () => {
+  const builderIdArn = "arn:aws:codewhisperer:us-east-1:638616132270:profile/AAAACCCCXXXX";
+  const builderIdStartUrl = "https://view.awsapps.com/start";
+
+  it("gives a Builder ID session the fixed Builder ID profile on every token path", () => {
+    const idc = tryKiroCliToken(
+      makeTokenDb(undefined, "idc", { start_url: builderIdStartUrl }),
+      "kirocli:odic:token",
+      "idc",
+    );
+    const desktop = tryKiroCliToken(
+      makeTokenDb(undefined, "desktop", { start_url: builderIdStartUrl }),
+      "kirocli:social:token",
+      "desktop",
+    );
+    expect(idc?.profileArn).toBe(builderIdArn);
+    expect(desktop?.profileArn).toBe(builderIdArn);
+    expect(idc?.startUrl).toBe(builderIdStartUrl);
+  });
+
+  it("lets a stored profile ARN win over the Builder ID default", () => {
+    const pinnedArn = "arn:aws:codewhisperer:eu-central-1:123456789012:profile/pinned";
+    const result = tryKiroCliToken(
+      makeTokenDb(pinnedArn, "idc", { start_url: builderIdStartUrl }),
+      "kirocli:odic:token",
+      "idc",
+    );
+    expect(result?.profileArn).toBe(pinnedArn);
+  });
+
+  it("leaves an Identity Center start URL without a default profile", () => {
+    const result = tryKiroCliToken(
+      makeTokenDb(undefined, "idc", { start_url: "https://example.awsapps.com/start" }),
+      "kirocli:odic:token",
+      "idc",
+    );
+    expect(result?.profileArn).toBeUndefined();
+  });
+
+  it("normalizes a stored region to lower case", () => {
+    const result = tryKiroCliToken(
+      makeTokenDb(undefined, "idc", { region: " EU-Central-1 " }),
+      "kirocli:odic:token",
+      "idc",
+    );
+    expect(result?.region).toBe("eu-central-1");
   });
 });
 

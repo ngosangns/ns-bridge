@@ -1,6 +1,23 @@
 // ABOUTME: Resolves Kiro API regions and constructs current-service endpoints.
 // ABOUTME: Keeps management and runtime host selection independent from request URLs.
 
+export const BUILDER_ID_START_URL = "https://view.awsapps.com/start";
+export const BUILDER_ID_PROFILE_ARN = "arn:aws:codewhisperer:us-east-1:638616132270:profile/AAAACCCCXXXX";
+
+/**
+ * The profile ARN a Builder ID session uses, or undefined for any other start URL.
+ * Builder ID has no profiles to list (ListAvailableProfiles answers 403), and its
+ * stored sessions carry no ARN, so every Builder ID credential takes this fixed one.
+ */
+export function builderIdProfileArn(startUrl: unknown): string | undefined {
+  if (typeof startUrl !== "string") return undefined;
+  try {
+    return new URL(startUrl).hostname === new URL(BUILDER_ID_START_URL).hostname ? BUILDER_ID_PROFILE_ARN : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const API_REGION_MAP: Record<string, string> = {
   "sa-east-1": "us-east-1",
   "us-west-1": "us-east-1",
@@ -26,9 +43,19 @@ export interface KiroEndpoints {
   runtime: string;
 }
 
+/**
+ * AWS region codes are case-insensitive as typed but lower-case in every
+ * hostname. Applied wherever a region enters: login input, token files, profile
+ * ARNs, and stored credentials. Blank means none.
+ */
+export function normalizeRegion(region: string | null | undefined): string | undefined {
+  return region?.trim().toLowerCase() || undefined;
+}
+
 export function resolveApiRegion(ssoRegion: string | undefined): string {
-  if (!ssoRegion) return "us-east-1";
-  return API_REGION_MAP[ssoRegion] ?? ssoRegion;
+  const region = normalizeRegion(ssoRegion);
+  if (!region) return "us-east-1";
+  return API_REGION_MAP[region] ?? region;
 }
 
 /** Overrides the runtime base URL; `{region}` is replaced with the region. */
@@ -60,7 +87,7 @@ export function getKiroEndpoints(region: string): KiroEndpoints {
  */
 export function getKiroRegionFromProfileArn(profileArn: string | undefined): string | undefined {
   if (!profileArn) return undefined;
-  const region = profileArn.split(":")[3];
+  const region = normalizeRegion(profileArn.split(":")[3]);
   return region && /^[a-z]{2}(?:-[a-z]+)+-\d$/.test(region) ? region : undefined;
 }
 

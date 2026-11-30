@@ -39,4 +39,9 @@ describe("countTokens", () => {
     expect(count).toBeGreaterThan(500);
     expect(count).toBeLessThan(2000);
   });
+
+  it("counts a literal end-of-text marker as ordinary text instead of throwing", () => {
+    expect(() => countTokens("done <|endoftext|> next")).not.toThrow();
+    expect(countTokens("<|endoftext|>")).toBeGreaterThan(1);
+  });
 });

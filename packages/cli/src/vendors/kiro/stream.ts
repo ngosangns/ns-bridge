@@ -32,6 +32,7 @@ import {
   KIRO_REASON_CODES,
   MAX_RETRY_DELAY,
   resolveRequestRateRetryDelay,
+  resolveStreamRetryDelay,
   retryConfig,
 } from "./retry.js";
 import { kiroTokenTypeHeaders } from "./token-type.js";
@@ -593,7 +594,14 @@ async function* streamKiroResponse(request: KiroStreamRequest): AsyncGenerator<K
         // emitted for the retried attempt.
         assembler.discard();
         yield* assembler.takeEvents();
-        await abortableDelay(exponentialBackoff(retryCount - 1, 1000, MAX_RETRY_DELAY), signal);
+        // A modeled throttle frame states its own window. Retrying earlier than
+        // the server said only gets throttled again and burns a retry.
+        const delayMs = resolveStreamRetryDelay(
+          outcome.errorData?.retryAfterMilliseconds,
+          exponentialBackoff(retryCount - 1, 1000, MAX_RETRY_DELAY),
+          MAX_RETRY_DELAY,
+        );
+        await abortableDelay(delayMs, signal);
         continue;
       }
       if (outcome.error) {

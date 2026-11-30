@@ -5,10 +5,10 @@
     "remote": "upstream",
     "branch": "main"
   },
-  "syncedCommit": "bb89d39c71c3ee14c7afdd0a85f80c21152020be",
-  "syncedTag": "v0.12.1+5 (main, chưa tag)",
-  "syncedAt": "2026-10-08",
-  "_syncNote": "Đã review toàn bộ range 0899ed9c8..bb89d39c7 (5 commit sau v0.12.1). Port: #163 (parser <tool_use>/<tool_call>/<function_call>/<tool> -> packages/cli/src/vendors/kiro/tool-use-parser.ts; alias tên tool -> packages/cli/src/bridge/tool-names.ts nhưng có guard theo tool đã khai báo), #174 (bỏ lọc content frame trùng liên tiếp — đã kiểm chứng live 2026-10-08 là bug làm mất text; contextUsagePercentage trong tokenUsage; stopReason tường minh MAX_TOKENS/END_TURN/TOOL_USE và throw cho CONTENT_FILTERED/MODEL_CONTEXT_WINDOW_EXCEEDED/PAUSE_TURN), #175 (đã có sẵn từ 2026-09-04 — upstream giờ trùng hành vi), #167 (esbuild đã là devDependency ở root; chỉ thêm test packaging). Không port: #168 credentialAccessor (xem notPorted).",
+  "syncedCommit": "dd93f2e88",
+  "syncedTag": "v0.12.3",
+  "syncedAt": "2026-11-30",
+  "_syncNote": "Đã review range bb89d39c7..dd93f2e88 (12 commit). Port: #172 (profile ARN Builder ID cho credential kiro-cli, builderIdProfileArn), #192 (normalizeRegion ở mọi chỗ region đi vào), #193 (retry lỗi truyền tải của management + giữ tín hiệu 403 giữa các region), #189 (tokenizer đếm marker điều khiển như text thường), #117 (resolveStreamRetryDelay: tôn trọng retryAfterMilliseconds khi retry giữa stream). Không port: #191 (max đã bằng xhigh ở stream.ts), #190 (đăng ký catalog từ cache đã có sẵn trong adapters/pi/kiro/register.ts), release/docs/skills.",
   "pathMapping": {
     "src/bracket-tool-parser.ts": "packages/cli/src/vendors/kiro/bracket-tool-parser.ts",
     "src/cache-estimator.ts": "packages/cli/src/vendors/kiro/cache-estimator.ts",

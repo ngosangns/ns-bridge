@@ -28,7 +28,7 @@ export const KIRO_USER_AGENTS = {
  */
 export function kiroSdkUserAgent(service: string, sdkVersion: string): Record<string, string> {
   return {
-    "User-Agent": `aws-sdk-js/3.714.0 os/macos/24.3.0 lang/js md/nodejs/22.14.0 api/${service}/3.714.0 exec-env/kiro-cli/2.7.0 m/E`,
+    "User-Agent": `aws-sdk-js/3.714.0 os/macos/24.3.0 lang/js md/nodejs/22.14.0 api/${service}/3.714.0 exec-env/kiro-cli/3.7.0 m/E`,
     "amz-sdk-invocation-id": "00000000-0000-0000-0000-000000000000",
     "amz-sdk-request": `attempt=1; max=${sdkVersion}`,
   };

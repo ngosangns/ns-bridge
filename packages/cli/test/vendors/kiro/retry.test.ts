@@ -16,6 +16,7 @@ import {
   parseRetryAfterMs,
   REQUEST_RATE_FALLBACK_DELAY_MS,
   resolveRequestRateRetryDelay,
+  resolveStreamRetryDelay,
   retryConfig,
   TOO_BIG_PATTERNS,
 } from "../../../src/vendors/kiro/retry.js";
@@ -209,5 +210,23 @@ describe("FIRST_TOKEN_TIMEOUT", () => {
     retryConfig.firstTokenTimeoutMs = 100;
     expect(retryConfig.firstTokenTimeoutMs).toBe(100);
     retryConfig.firstTokenTimeoutMs = original;
+  });
+});
+
+describe("resolveStreamRetryDelay", () => {
+  it("prefers the server-stated throttle window over the computed backoff", () => {
+    expect(resolveStreamRetryDelay(4000, 1000, MAX_RETRY_DELAY)).toBe(4000);
+  });
+
+  it("clamps a stated window to the ceiling", () => {
+    expect(resolveStreamRetryDelay(120_000, 1000, MAX_RETRY_DELAY)).toBe(MAX_RETRY_DELAY);
+  });
+
+  it("honors an explicit zero as retry now", () => {
+    expect(resolveStreamRetryDelay(0, 1000, MAX_RETRY_DELAY)).toBe(0);
+  });
+
+  it.each([undefined, -1, Number.NaN, Number.POSITIVE_INFINITY])("falls back to the backoff for %s", (value) => {
+    expect(resolveStreamRetryDelay(value, 1000, MAX_RETRY_DELAY)).toBe(1000);
   });
 });

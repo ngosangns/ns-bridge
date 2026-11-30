@@ -31,7 +31,7 @@ export {
 export { KiroBlockBuffer } from "./blocks.js";
 export { calculateKiroCost } from "./cost.js";
 export { formatSafeError } from "./debug.js";
-export { getKiroEndpoints, getKiroRegionFromEndpoint, resolveApiRegion } from "./endpoints.js";
+export { getKiroEndpoints, getKiroRegionFromEndpoint, normalizeRegion, resolveApiRegion } from "./endpoints.js";
 export { KiroApiError } from "./errors.js";
 export { parseKiroEvent } from "./event-parser.js";
 export {

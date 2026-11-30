@@ -5,6 +5,7 @@ import {
   resetKiroProfileArnCache,
   resolveKiroProfileArn,
 } from "../../../src/vendors/kiro/management.js";
+import { managementRetryConfig } from "../../../src/vendors/kiro/retry.js";
 
 const auth = { accessToken: "test-access-token", region: "us-east-1" };
 const profileArn = "arn:aws:codewhisperer:us-east-1:123456789012:profile/test";
@@ -12,9 +13,12 @@ const profileArn = "arn:aws:codewhisperer:us-east-1:123456789012:profile/test";
 const apiKeyAuth = { accessToken: "ksk_not-a-real-key", region: "us-east-1" };
 const apiKeyProfileArn = "arn:aws:codewhisperer:us-east-1:123456789012:profile/api-key";
 
+const defaultManagementRetry = { ...managementRetryConfig };
+
 afterEach(() => {
   resetKiroProfileArnCache();
   vi.unstubAllGlobals();
+  Object.assign(managementRetryConfig, defaultManagementRetry);
 });
 
 describe("Kiro management control plane", () => {
@@ -385,5 +389,53 @@ describe("Kiro management control plane", () => {
 
     await expect(resolveKiroProfileArn(auth)).resolves.toBe(profileArn);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  describe("transport failures", () => {
+    const transportError = () =>
+      Object.assign(new TypeError("fetch failed"), { cause: new Error("other side closed") });
+
+    it("retries a rejected fetch and then succeeds", async () => {
+      Object.assign(managementRetryConfig, { maxRetries: 2, baseDelayMs: 1 });
+      const fetchMock = vi
+        .fn()
+        .mockRejectedValueOnce(transportError())
+        .mockResolvedValue({ ok: true, json: () => Promise.resolve({ profiles: [{ arn: profileArn }] }) });
+      vi.stubGlobal("fetch", fetchMock);
+
+      await expect(resolveKiroProfileArn(auth)).resolves.toBe(profileArn);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("names the attempts and the real transport reason once retries run out", async () => {
+      Object.assign(managementRetryConfig, { maxRetries: 1, baseDelayMs: 1 });
+      const fetchMock = vi.fn().mockRejectedValue(transportError());
+      vi.stubGlobal("fetch", fetchMock);
+
+      await expect(listAvailableModels(auth, profileArn)).rejects.toThrow(
+        /ListAvailableModels request failed in us-east-1 after 2 attempts: fetch failed: other side closed/,
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not retry an HTTP error response", async () => {
+      Object.assign(managementRetryConfig, { maxRetries: 2, baseDelayMs: 1 });
+      const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 500, statusText: "Server Error" });
+      vi.stubGlobal("fetch", fetchMock);
+
+      await expect(listAvailableModels(auth, profileArn)).rejects.toThrow(/500/);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps an earlier regional 403 when a later region fails in transport", async () => {
+      Object.assign(managementRetryConfig, { maxRetries: 0, baseDelayMs: 1 });
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce({ ok: false, status: 403, statusText: "Forbidden" })
+        .mockRejectedValue(transportError());
+      vi.stubGlobal("fetch", fetchMock);
+
+      await expect(resolveKiroProfileArn(auth)).rejects.toMatchObject({ name: "KiroManagementHttpError", status: 403 });
+    });
   });
 });

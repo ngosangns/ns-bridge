@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { homedir, platform } from "node:os";
 import { join } from "node:path";
 import { debugLog, formatSafeError } from "./debug.js";
+import { builderIdProfileArn, normalizeRegion } from "./endpoints.js";
 import type { KiroAuthMethod, KiroCredentials } from "./oauth.js";
 
 const require = createRequire(import.meta.url);
@@ -198,8 +199,12 @@ function tryKiroCliToken(
   let expiresAt = Date.now() + 3600000;
   if (tokenData.expires_at) expiresAt = new Date(tokenData.expires_at).getTime();
   if (!allowExpired && Date.now() >= expiresAt - 2 * 60 * 1000) return undefined;
-  const region = tokenData.region || "us-east-1";
-  const tokenProfileArn: string | undefined = tokenData.profile_arn || tokenData.profileArn;
+  const region = normalizeRegion(tokenData.region) ?? "us-east-1";
+  // kiro-cli stores no profile ARN for a Builder ID session, so it takes the
+  // fixed Builder ID one; a stored ARN always wins (#169).
+  const startUrl: string | undefined = typeof tokenData.start_url === "string" ? tokenData.start_url : undefined;
+  const tokenProfileArn: string | undefined =
+    tokenData.profile_arn || tokenData.profileArn || builderIdProfileArn(startUrl);
   // A social login's token names its own profile. Everything else follows the
   // profile kiro-cli is pinned to, which also outranks a profile_arn written
   // back onto the token before the user switched profiles.
@@ -218,6 +223,7 @@ function tryKiroCliToken(
       region,
       authMethod: "desktop",
       profileArn,
+      startUrl,
     };
   }
 
@@ -240,6 +246,7 @@ function tryKiroCliToken(
       region,
       authMethod: "external-idp",
       profileArn,
+      startUrl,
     };
   }
 
@@ -268,6 +275,7 @@ function tryKiroCliToken(
     region,
     authMethod: "idc",
     profileArn,
+    startUrl,
   };
 }
 

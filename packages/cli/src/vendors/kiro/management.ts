@@ -7,6 +7,7 @@ import { getKiroEndpoints, getKiroRegionFromProfileArn } from "./endpoints.js";
 import { kiroManagementFetch } from "./http.js";
 import { fetchApiKeyGetProfile, isApiKey } from "./oauth.js";
 import { getKiroProfileOverride } from "./profile.js";
+import { exponentialBackoff, MAX_RETRY_DELAY, managementRetryConfig } from "./retry.js";
 
 const LIST_PROFILES_PATH = "List-Available-Profiles";
 const LIST_MODELS_PATH = "List-Available-Models";
@@ -110,14 +111,45 @@ async function requestManagement<TResponse>(
 ): Promise<TResponse> {
   const url = new URL(path, getKiroEndpoints(auth.region).management);
 
-  let response: Response;
-  try {
-    response = await kiroManagementFetch(url, auth, method, body);
-  } catch (error) {
-    throw new Error(`Kiro management ${operation} request failed in ${auth.region}`, { cause: error });
-  }
-
+  const response = await fetchManagement(() => kiroManagementFetch(url, auth, method, body), operation, auth.region);
   return parseManagementResponse<TResponse>(response, operation, auth.region);
+}
+
+/**
+ * Run one management request. A rejection means no HTTP response arrived
+ * (connection reset, DNS failure, timeout), so the call is retried with
+ * backoff. A response of any status is returned as is: 4xx, auth and 5xx are
+ * not retried here. When retries run out, the error names the call and the
+ * transport reason and keeps the original error as `cause`.
+ */
+async function fetchManagement(send: () => Promise<Response>, operation: string, region: string): Promise<Response> {
+  const { maxRetries, baseDelayMs } = managementRetryConfig;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await send();
+    } catch (error) {
+      const reason = describeTransportError(error);
+      if (attempt >= maxRetries) {
+        const attempts = attempt + 1;
+        throw new Error(
+          `Kiro management ${operation} request failed in ${region} after ${attempts} attempt${attempts === 1 ? "" : "s"}: ${reason}`,
+          { cause: error },
+        );
+      }
+      const delayMs = exponentialBackoff(attempt, baseDelayMs, MAX_RETRY_DELAY);
+      debugLog("management.retry", { operation, region, attempt: attempt + 1, delayMs, reason });
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+}
+
+/** `fetch failed: other side closed`: undici hides the real reason in `cause`. */
+function describeTransportError(error: unknown): string {
+  const messages: string[] = [];
+  for (let current = error, depth = 0; current instanceof Error && depth < 3; current = current.cause, depth++) {
+    if (current.message && !messages.includes(current.message)) messages.push(current.message);
+  }
+  return redactSensitiveText(messages.length > 0 ? messages.join(": ") : String(error));
 }
 
 function profileCacheKey(auth: KiroManagementAuth): string {
@@ -267,6 +299,13 @@ export async function resolveKiroProfileArn(auth: KiroManagementAuth, providedAr
           lastHttpError = error;
           continue;
         }
+        // A region already answered 403: keep that auth-plane signal so the
+        // caller's refresh path (#107) still runs, instead of letting a later
+        // region's transport failure replace it (#181).
+        if (lastHttpError) {
+          debugLog("profile.resolve", { region, kept403: true, error: describeTransportError(error) });
+          continue;
+        }
         throw error;
       }
       lastResponse = response;
@@ -394,14 +433,9 @@ export async function getUsageLimits<TResponse>(
   const operation = "GetUsageLimits";
   const url = new URL("Get-Usage-Limits", getKiroEndpoints(auth.region).management);
 
-  let response: Response;
-  try {
-    // The same request as every other management call. It used to be written
-    // out by hand here, which is how its User-Agent drifted from the rest.
-    response = await kiroManagementFetch(url, auth, "GET", request);
-  } catch (error) {
-    throw new Error(`Kiro management ${operation} request failed in ${auth.region}`, { cause: error });
-  }
+  // The same request as every other management call. It used to be written
+  // out by hand here, which is how its User-Agent drifted from the rest.
+  const response = await fetchManagement(() => kiroManagementFetch(url, auth, "GET", request), operation, auth.region);
 
   return parseManagementResponse<TResponse>(response, operation, auth.region);
 }

@@ -22,6 +22,36 @@ export const retryConfig = {
 };
 
 export const MAX_RETRY_DELAY = 10_000;
+
+/**
+ * Retries for a management call whose `fetch` rejected: a transport failure
+ * (connection reset, DNS, timeout) with no HTTP response. HTTP errors, 4xx and
+ * 5xx alike, are never retried here. Mutable for tests.
+ */
+export const managementRetryConfig = {
+  maxRetries: 2,
+  baseDelayMs: 500,
+};
+
+/**
+ * Resolve the wait before a mid-stream retry, preferring a server-stated delay.
+ *
+ * A modeled `ThrottlingException` carries `retryAfterMilliseconds`, the service
+ * stating its throttle window. Retrying inside that window is throttled again
+ * and spends a retry for nothing, so a stated delay wins over the computed
+ * backoff. It is clamped to `maxMs` so one frame cannot park the stream.
+ * Absent, negative, and non-finite values fall back to the backoff; an explicit
+ * `0` means "retry now" and is honored.
+ */
+export function resolveStreamRetryDelay(
+  retryAfterMilliseconds: number | undefined,
+  backoffMs: number,
+  maxMs: number,
+): number {
+  if (retryAfterMilliseconds === undefined) return backoffMs;
+  if (!Number.isFinite(retryAfterMilliseconds) || retryAfterMilliseconds < 0) return backoffMs;
+  return Math.min(retryAfterMilliseconds, maxMs);
+}
 /** Fallback used when a request-window response carries no valid server hint. */
 export const REQUEST_RATE_FALLBACK_DELAY_MS = 10_000;
 

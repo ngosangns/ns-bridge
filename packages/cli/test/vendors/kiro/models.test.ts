@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deriveKiroEffort, fallbackKiroEffort } from "../../../src/vendors/kiro/effort.js";
+import { getKiroRegionFromProfileArn, normalizeRegion } from "../../../src/vendors/kiro/endpoints.js";
 import type { KiroCatalogModel } from "../../../src/vendors/kiro/management.js";
 import {
   applyEffortLadder,
@@ -108,6 +109,25 @@ describe("Feature 2: Model Definitions", () => {
 
     it("tracks exact service IDs from the bootstrap catalog", () => {
       expect(KIRO_MODEL_IDS).toEqual(new Set(kiroModels.map((model) => model.kiroModelId)));
+    });
+  });
+
+  describe("normalizeRegion", () => {
+    it("trims and lower-cases, and treats blank as none", () => {
+      expect(normalizeRegion("  EU-Central-1 ")).toBe("eu-central-1");
+      expect(normalizeRegion("   ")).toBeUndefined();
+      expect(normalizeRegion(null)).toBeUndefined();
+    });
+
+    it("resolves a mixed-case SSO region to the same API region", () => {
+      expect(resolveApiRegion("EU-WEST-1")).toBe("eu-central-1");
+      expect(resolveApiRegion(" US-East-1 ")).toBe("us-east-1");
+    });
+
+    it("reads the region out of a mixed-case profile ARN", () => {
+      expect(getKiroRegionFromProfileArn("arn:aws:codewhisperer:EU-Central-1:123456789012:profile/x")).toBe(
+        "eu-central-1",
+      );
     });
   });
 
