@@ -39,6 +39,7 @@ minimumReleaseAgeExclude:
   - '@earendil-works/pi-tui@1.1.0'
 
 overrides:
-  "minimatch@^10": "11.0.5"
+  "minimatch@^10": "11.0.8"
+  "minimatch@11.0.3": "11.0.8"
   "hono@^4": "4.13.18"
   "@hono/node-server@^2": "2.1.6"
