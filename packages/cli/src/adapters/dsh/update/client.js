@@ -60,7 +60,7 @@ window.__ModuleLoader__.load({
       }, [props.connection]);
 
       if (!notice) return null;
-      const key = notice.kind + ":" + notice.version;
+      const key = `${notice.kind}:${notice.version}`;
       if (hidden.includes(key)) return null;
       const warn = notice.level === "warning";
 
@@ -87,7 +87,7 @@ window.__ModuleLoader__.load({
             lineHeight: 1.4,
             color: "var(--dsw-alias-label-primary)",
             backgroundColor: "var(--dsw-alias-bg-layer-1)",
-            border: "1px solid " + (warn ? "var(--dsw-alias-state-warn-primary)" : "var(--dsw-alias-border-l2)"),
+            border: `1px solid ${warn ? "var(--dsw-alias-state-warn-primary)" : "var(--dsw-alias-border-l2)"}`,
           },
         },
         h("span", { style: { flex: 1, minWidth: 0 } }, notice.message),
