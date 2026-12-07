@@ -14,7 +14,11 @@ export default defineConfig({
       {
         test: {
           name: "bridge",
-          include: [`${cli}/test/bridge/**/*.test.ts`, `${cli}/test/adapters/dsh/plugin-contract.test.ts`],
+          include: [
+            `${cli}/test/bridge/**/*.test.ts`,
+            `${cli}/test/adapters/dsh/plugin-contract.test.ts`,
+            `${cli}/test/adapters/dsh/update.test.ts`,
+          ],
         },
       },
       {

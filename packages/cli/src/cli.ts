@@ -29,6 +29,7 @@ import { defaultModelRefresh, type ModelRefresh, refreshLine } from "./refresh.j
 import { currentVersion, PACKAGE_NAME, parseNpmVersion, planSelfUpdate } from "./self.js";
 import { runServe, type ServeBundle } from "./serve.js";
 import { formatSession, formatSummary, localDay, readUsage, summarize, usageRoot } from "./usage.js";
+import { parseUpdateMode, resolveUpdateMode, UPDATE_MODES, updatePaths, writeUpdateMode } from "./util/index.js";
 import { runZcode } from "./zcode.js";
 
 export interface CommandResult {
@@ -83,6 +84,7 @@ spawning.
 Usage:
   ns-bridge install [pi|omp|dsh|all] [--dry-run] [--profile <name>]
   ns-bridge update [--dry-run]
+  ns-bridge update-check [notify|auto|off]
   ns-bridge update <pi|omp|dsh|all> [--dry-run] [--profile <name>]
   ns-bridge uninstall [pi|omp|dsh|all] [--dry-run] [--profile <name>]
   ns-bridge providers status [pi|omp|dsh|all] [kiro|devin|grok|arnict|qoder] [--profile <name>]
@@ -140,6 +142,15 @@ per-step ratios. NS_BRIDGE_USAGE=0 stops the plugins from recording.
 update with no host updates this CLI. It looks up the latest @ngosangns/ns-bridge
 on npm and runs npm install -g @ngosangns/ns-bridge@<latest>.
 It does not touch host plugins. A host argument updates those plugins instead.
+
+update-check shows or sets what Pi, OMP, and DSH do when a newer ns-bridge is on npm.
+  notify  (default) tell the user once a day: Pi and OMP through ctx.ui.notify, DSH through a banner
+  auto    install the new version in the background with npm install -g, then ask for a restart
+  off     check nothing
+The registry is asked at most once a day. NS_BRIDGE_UPDATE_CHECK=notify|auto|off overrides the
+file (~/.ns-bridge/updates.json); CI and PI_OFFLINE mean off. auto only runs for a global npm
+install, never for a checkout the hosts are linked to. A host keeps the old version in memory
+until it restarts.
 
 kiro profile lists the Kiro profiles your login can use and marks the active one.
 use pins one in ~/.ns-bridge/kiro-profile.json and fetches its catalog if it has
@@ -268,6 +279,13 @@ export async function run(argv: readonly string[], options: RunOptions = {}): Pr
       return 1;
     }
     return runUsage(parsed, log, err, options);
+  }
+  if (command === "update-check") {
+    if (parsed.positionals.length > 2) {
+      err(`unexpected argument ${extra}`);
+      return 1;
+    }
+    return runUpdateCheck(target, parsed.apply, log, err, options);
   }
   if (command === "update" && !target) {
     return runSelfUpdate(parsed, log, err, options);
@@ -444,6 +462,33 @@ async function refreshModels(
       return 1;
     }
   }
+  return 0;
+}
+
+function runUpdateCheck(
+  target: string | undefined,
+  apply: boolean,
+  log: (line: string) => void,
+  err: (line: string) => void,
+  options: RunOptions,
+): number {
+  const paths = updatePaths(options.home);
+  if (target === undefined) {
+    log(`update-check: ${resolveUpdateMode(process.env, paths)} (${paths.modeFile})`);
+    return 0;
+  }
+  const mode = parseUpdateMode(target);
+  if (!mode) {
+    err(`unknown mode ${target} (expected ${UPDATE_MODES.join(", ")})`);
+    return 1;
+  }
+  if (!apply) {
+    log("# dry-run (run without --dry-run to apply)");
+    log(`write ${paths.modeFile}: ${mode}`);
+    return 0;
+  }
+  writeUpdateMode(paths, mode);
+  log(`update-check: ${mode} (${paths.modeFile})`);
   return 0;
 }
 

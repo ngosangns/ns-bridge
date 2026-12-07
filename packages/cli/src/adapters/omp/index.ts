@@ -13,6 +13,7 @@
  */
 
 import { setUsageHost } from "../../bridge/index.js";
+import { registerUpdateNotice } from "../../host-update.js";
 import { registerArnictProvider } from "../pi/arnict.js";
 import { registerKiroProvider } from "../pi/kiro.js";
 import { registerQoderProvider } from "../pi/qoder.js";
@@ -53,4 +54,5 @@ export default async function nsOmpProvider(pi: object): Promise<void> {
       );
     }
   }
+  registerUpdateNotice(pi, "OMP");
 }

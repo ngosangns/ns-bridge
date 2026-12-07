@@ -18,13 +18,14 @@ import { PROVIDERS } from "../src/selection.js";
 
 const cliRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const hostsRoot = join(cliRoot, "dist", "hosts");
-const HOST_DIRS = ["pi", "omp", ...PROVIDERS.map((provider) => join("dsh", provider))];
+const UPDATE_DIR = join("dsh", "update");
+const HOST_DIRS = ["pi", "omp", ...PROVIDERS.map((provider) => join("dsh", provider)), UPDATE_DIR];
 
 const SAFE_COMMON = [/^@smithy\//, /^js-tiktoken(\/.*)?$/];
 const ALLOWED: Record<string, RegExp[]> = {
   pi: [/^@earendil-works\//, ...SAFE_COMMON],
   omp: [/^@oh-my-pi\//, ...SAFE_COMMON],
-  dsh: [/^@deepseek-ai\/(cordis|dsh-attachment|dsh-credentials|dsh-llm)(\/.*)?$/, ...SAFE_COMMON],
+  dsh: [/^@deepseek-ai\/(cordis|dsh-attachment|dsh-credentials|dsh-llm|dsh-typert-protocol)(\/.*)?$/, ...SAFE_COMMON],
 };
 
 let sandbox: string;
@@ -256,7 +257,9 @@ describe("bundle imports", () => {
   it("ships every bundle in the CLI tarball and nothing outside dist", () => {
     for (const dir of HOST_DIRS) {
       const files = readdirSync(join(hostsRoot, dir));
-      expect(files.sort()).toEqual(["dist", "package.json", "vendor"]);
+      expect(files.sort()).toEqual(
+        dir === UPDATE_DIR ? ["client.js", "dist", "package.json"] : ["dist", "package.json", "vendor"],
+      );
     }
   });
 });
@@ -296,6 +299,31 @@ describe("OMP bundle", () => {
     expect(model?.contextWindow as number).toBeLessThanOrEqual(
       (model?.maxContextWindow as number | undefined) ?? Number.POSITIVE_INFINITY,
     );
+  });
+});
+
+describe("DSH update bundle", () => {
+  it("declares a web client module the Harness loads, and the peers it resolves", () => {
+    const manifest = manifestOf(UPDATE_DIR) as {
+      name: string;
+      exports: Record<string, unknown>;
+      dsh: { client: { platform: string; immediately: boolean } };
+      peerDependencies: Record<string, string>;
+    };
+    expect(manifest.name).toBe("ns-dsh-update");
+    expect(manifest.exports["./client"]).toEqual({ default: "./client.js" });
+    expect(manifest.dsh.client).toEqual({ platform: "web", immediately: true });
+    expect(Object.keys(manifest.peerDependencies).sort()).toEqual([
+      "@deepseek-ai/cordis",
+      "@deepseek-ai/dsh-typert-protocol",
+    ]);
+  });
+
+  it("exports the service the loader mounts and binds the namespace the client calls", () => {
+    expect(typeof load(UPDATE_DIR).default).toBe("function");
+    const client = readFileSync(join(hostsRoot, UPDATE_DIR, "client.js"), "utf8");
+    expect(client).toMatch(/["']ns-bridge-update\/getNotice["']/);
+    expect(bundleSource(UPDATE_DIR)).toContain('"ns-bridge-update"');
   });
 });
 

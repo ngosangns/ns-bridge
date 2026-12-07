@@ -38,6 +38,8 @@ const qoderAuthWasm = resolve(root, "src", "vendors", "qoder", "qoder-auth.wasm"
 /** Transitive optionals some bundled deps probe for; absent is fine. */
 const OPTIONAL_RUNTIME = ["supports-color", "bufferutil", "utf-8-validate"];
 const DSH_PEERS = ["@deepseek-ai/dsh-llm", "@deepseek-ai/cordis", "@deepseek-ai/dsh-attachment", "@deepseek-ai/dsh-credentials"];
+/** The update banner plugin is a Typert service: it needs the protocol package, not the LLM seam. */
+const DSH_UPDATE_PEERS = ["@deepseek-ai/cordis", "@deepseek-ai/dsh-typert-protocol"];
 
 /**
  * The Kiro core defers Smithy and js-tiktoken behind a `require` shadow created
@@ -109,6 +111,31 @@ const hosts = [
       license: "MIT",
     },
   },
+  {
+    kind: "dsh-update",
+    entry: "src/host-entry/dsh-update.ts",
+    dir: "dist/hosts/dsh/update",
+    external: [...DSH_UPDATE_PEERS],
+    manifest: {
+      name: "ns-dsh-update",
+      version: pkg.version,
+      private: true,
+      type: "module",
+      main: "./dist/index.js",
+      exports: {
+        ".": { default: "./dist/index.js" },
+        "./client": { default: "./client.js" },
+        "./package.json": "./package.json",
+      },
+      dsh: { client: { platform: "web", immediately: true } },
+      peerDependencies: {
+        "@deepseek-ai/cordis": pkg.hostPeers.dsh.peerDependencies["@deepseek-ai/cordis"],
+        "@deepseek-ai/dsh-typert-protocol": ">=0.2.0-rc.2 <0.3.0",
+      },
+      license: "MIT",
+    },
+    assets: [["src/adapters/dsh/update/client.js", "client.js"]],
+  },
   ...dshSpecs.map((spec) => ({
     ...spec,
     manifest: {
@@ -124,6 +151,9 @@ const hosts = [
     },
   })),
 ];
+
+/** The running bundle's own version, read by src/host-update.ts. */
+const define = { __NS_BRIDGE_VERSION__: JSON.stringify(pkg.version) };
 
 const banner = [
   `// ${pkg.name} ${pkg.version} — prebuilt host bundle.`,
@@ -179,6 +209,7 @@ for (const host of hosts) {
     sourcemap: false,
     legalComments: "eof",
     external: host.external,
+    define,
     plugins: [...(host.plugins ?? []), inlineKiroLazyRequires],
     banner: { js: banner },
     metafile: true,
@@ -212,6 +243,10 @@ for (const host of hosts) {
       bareRequires,
     );
   }
+  if (host.kind === "dsh-update") {
+    if (!(output.exports ?? []).includes("default")) fail("the DSH update bundle does not export a default service");
+    if (!text.includes('"ns-bridge-update"')) fail("the DSH update bundle does not bind the ns-bridge-update namespace");
+  }
   if (host.kind === "dsh") {
     const exports = output.exports ?? [];
     for (const name of ["name", "apply"]) {
@@ -224,9 +259,12 @@ for (const host of hosts) {
 
   mkdirSync(resolve(root, host.dir), { recursive: true });
   writeFileSync(resolve(root, host.dir, "package.json"), `${JSON.stringify(host.manifest, null, 2)}\n`, "utf8");
-  // store.ts looks for the wasm at ../vendor/ relative to the bundle.
-  mkdirSync(resolve(root, host.dir, "vendor"), { recursive: true });
-  copyFileSync(qoderAuthWasm, resolve(root, host.dir, "vendor", "qoder-auth.wasm"));
+  for (const [from, to] of host.assets ?? []) copyFileSync(resolve(root, from), resolve(root, host.dir, to));
+  // store.ts looks for the wasm at ../vendor/ relative to the bundle. The update plugin has no vendor core.
+  if (host.kind !== "dsh-update") {
+    mkdirSync(resolve(root, host.dir, "vendor"), { recursive: true });
+    copyFileSync(qoderAuthWasm, resolve(root, host.dir, "vendor", "qoder-auth.wasm"));
+  }
   hostBytes += output.bytes;
   hostFiles += 1;
 }

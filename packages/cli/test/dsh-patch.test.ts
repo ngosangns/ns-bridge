@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   DSH_ID,
   DSH_PLUGIN,
+  DSH_UPDATE_ROW,
   dshPluginState,
   ensureDshPlugin,
+  ensureDshRow,
   removeDshPlugin,
+  removeDshRow,
   renderDshBlock,
+  renderDshRow,
   setDshPluginEnabled,
 } from "../src/dsh-patch.js";
 import { PROVIDERS } from "../src/selection.js";
@@ -178,5 +182,22 @@ describe("removeDshPlugin", () => {
 
   it("keeps the patch layer a YAML array when it only held the removed block", () => {
     expect(removeDshPlugin(`${KIRO}\n`, "kiro")).toBe("[]\n");
+  });
+});
+
+describe("the update banner row", () => {
+  it("is added once, keeps a customised row, and is removed alone", () => {
+    const once = ensureDshRow("[]\n", DSH_UPDATE_ROW);
+    expect(once).toBe(`${renderDshRow(DSH_UPDATE_ROW)}\n`);
+    expect(ensureDshRow(once, DSH_UPDATE_ROW)).toBe(once);
+
+    const withProvider = ensureDshRow(ensureDshPlugin("[]\n", "kiro"), DSH_UPDATE_ROW);
+    expect(withProvider).toContain("- id: llm-kiro");
+    expect(withProvider).toContain("- id: ns-bridge-update");
+
+    const removed = removeDshRow(withProvider, DSH_UPDATE_ROW.id);
+    expect(removed).toContain("- id: llm-kiro");
+    expect(removed).not.toContain("ns-bridge-update");
+    expect(removeDshRow(once, DSH_UPDATE_ROW.id)).toBe("[]\n");
   });
 });

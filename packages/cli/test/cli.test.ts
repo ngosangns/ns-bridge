@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CatalogPaths } from "../src/catalog.js";
 import { type Runner, run } from "../src/cli.js";
 import type { HostPaths } from "../src/hosts.js";
@@ -36,7 +36,7 @@ function hostTree() {
   const hosts: Array<[string, string]> = [
     ["pi", join(root, "dist", "hosts", "pi")],
     ["omp", join(root, "dist", "hosts", "omp")],
-    ...["kiro", "devin", "grok", "arnict", "qoder"].map((vendor): [string, string] => [
+    ...["kiro", "devin", "grok", "arnict", "qoder", "update"].map((vendor): [string, string] => [
       `dsh-${vendor}`,
       join(root, "dist", "hosts", "dsh", vendor),
     ]),
@@ -101,6 +101,7 @@ describe("ns-bridge", () => {
         "ns-dsh-llm-grok",
         "ns-dsh-llm-arnict",
         "ns-dsh-llm-qoder",
+        "ns-dsh-update",
       ].join(" "),
     );
     expect(out).toContain(
@@ -111,6 +112,7 @@ describe("ns-bridge", () => {
         `link:${tree.dsh("grok")}`,
         `link:${tree.dsh("arnict")}`,
         `link:${tree.dsh("qoder")}`,
+        `link:${tree.dsh("update")}`,
       ].join(" "),
     );
     expect(out).toContain(
@@ -378,7 +380,7 @@ describe("ns-bridge", () => {
     });
     expect(code).toBe(0);
     expect(io.stdout.join("\n")).toContain(
-      "# host bundles missing (pi, omp, dsh/kiro, dsh/devin, dsh/grok, dsh/arnict, dsh/qoder); re-run ns-bridge install",
+      "# host bundles missing (pi, omp, dsh/kiro, dsh/devin, dsh/grok, dsh/arnict, dsh/qoder, dsh/update); re-run ns-bridge install",
     );
   });
 
@@ -1208,5 +1210,34 @@ describe("kiro account", () => {
       const io = capture();
       expect(await run(argv, { ...io, kiroAccounts: ops })).toBe(1);
     }
+  });
+});
+
+describe("ns-bridge update-check", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("shows notify by default, writes a mode, and refuses a bad one", async () => {
+    // CI and PI_OFFLINE mean "off"; the developer's shell or a CI runner may set them.
+    for (const name of ["CI", "PI_OFFLINE", "NS_BRIDGE_UPDATE_CHECK"]) vi.stubEnv(name, "");
+    const home = mkdtempSync(join(tmpdir(), "ns-bridge-update-mode-"));
+    const show = capture();
+    expect(await run(["update-check"], { ...show, home })).toBe(0);
+    expect(show.stdout.join("\n")).toContain("update-check: notify");
+
+    const set = capture();
+    expect(await run(["update-check", "auto"], { ...set, home })).toBe(0);
+    const after = capture();
+    expect(await run(["update-check"], { ...after, home })).toBe(0);
+    expect(after.stdout.join("\n")).toContain("update-check: auto");
+
+    const bad = capture();
+    expect(await run(["update-check", "sometimes"], { ...bad, home })).toBe(1);
+    expect(bad.stderr.join("\n")).toContain("unknown mode sometimes");
+
+    const dry = capture();
+    expect(await run(["update-check", "off", "--dry-run"], { ...dry, home })).toBe(0);
+    const still = capture();
+    await run(["update-check"], { ...still, home });
+    expect(still.stdout.join("\n")).toContain("update-check: auto");
   });
 });

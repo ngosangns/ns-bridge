@@ -5,6 +5,7 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { setUsageHost } from "../../bridge/index.js";
+import { registerUpdateNotice } from "../../host-update.js";
 import { resolveProviderSelection } from "../../selection.js";
 import { ARNICT_PROVIDER_ID, refreshArnictModels, registerArnictProvider } from "./arnict/register.js";
 import { DEVIN_PROVIDER_ID, devinCatalogStatus, refreshDevinModels, registerDevinProvider } from "./devin/register.js";
@@ -111,6 +112,7 @@ export async function registerAllProviders(pi: ExtensionAPI, options: NsPiProvid
 
 export default async function nsPiProviderExtension(pi: ExtensionAPI): Promise<void> {
   await registerAllProviders(pi, resolveProviderSelection());
+  registerUpdateNotice(pi, "Pi");
 }
 
 export {

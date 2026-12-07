@@ -7,6 +7,7 @@ import {
   dshBundleDir,
   dshPatchPath,
   dshProfiles,
+  dshUpdateBundleDir,
   type HostPaths,
   hostBundleDir,
   isPiBundleSource,
@@ -22,13 +23,24 @@ function tree() {
   const paths: HostPaths = { cliRoot: root, home, env: {} };
   const pi = hostBundleDir(paths, "pi");
   const omp = hostBundleDir(paths, "omp");
-  for (const dir of [pi, omp, ...PROVIDERS.map((provider) => dshBundleDir(paths, provider))]) {
+  for (const dir of [
+    pi,
+    omp,
+    ...PROVIDERS.map((provider) => dshBundleDir(paths, provider)),
+    dshUpdateBundleDir(paths),
+  ]) {
     mkdirSync(join(dir, "dist"), { recursive: true });
     writeFileSync(join(dir, "package.json"), "{}");
     writeFileSync(join(dir, "dist", "index.js"), "");
   }
   return { root, home, paths, pi, omp };
 }
+
+/** The `link:` specs a DSH profile gets: five providers, then the update banner. */
+const LINKS = (paths: HostPaths) =>
+  [...PROVIDERS.map((provider) => dshBundleDir(paths, provider)), dshUpdateBundleDir(paths)].map(
+    (dir) => `link:${dir}`,
+  );
 
 function argvOf(steps: ReturnType<typeof planHostCommands>["steps"]): string[][] {
   return steps.flatMap((step) => (step.argv ? [step.argv] : []));
@@ -76,14 +88,7 @@ describe("planHostCommands install", () => {
     const [remove, link, patch] = plan.steps;
     expect(remove?.argv).toEqual(["dsh", "plugin", "--profile", "headless", "remove", ...DSH_PACKAGES]);
     expect(remove?.tolerate).toBe(true);
-    expect(link?.argv).toEqual([
-      "dsh",
-      "plugin",
-      "--profile",
-      "headless",
-      "add",
-      ...PROVIDERS.map((provider) => `link:${dshBundleDir(paths, provider)}`),
-    ]);
+    expect(link?.argv).toEqual(["dsh", "plugin", "--profile", "headless", "add", ...LINKS(paths)]);
     expect(link?.tolerate).toBeUndefined();
     expect(patch?.argv).toBeUndefined();
     expect(patch?.label).toContain(dshPatchPath(paths, "headless"));
@@ -168,14 +173,7 @@ describe("planHostCommands guards", () => {
     expect(plan.notes).toEqual([]);
     expect(argvOf(plan.steps)).toEqual([
       ["dsh", "plugin", "--profile", "alpha", "remove", ...DSH_PACKAGES],
-      [
-        "dsh",
-        "plugin",
-        "--profile",
-        "alpha",
-        "add",
-        ...PROVIDERS.map((provider) => `link:${dshBundleDir(paths, provider)}`),
-      ],
+      ["dsh", "plugin", "--profile", "alpha", "add", ...LINKS(paths)],
       ["pnpm", "install", "--dir", desktop],
     ]);
     const patch = plan.steps.at(-1);

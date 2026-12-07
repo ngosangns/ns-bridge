@@ -16,6 +16,18 @@ export {
 } from "./retry.js";
 export { abortableDelay } from "./timing.js";
 export {
+  checkForUpdate,
+  compareVersions,
+  isGlobalInstall,
+  parseUpdateMode,
+  resolveUpdateMode,
+  UPDATE_MODES,
+  type UpdateMode,
+  type UpdateNotice,
+  updatePaths,
+  writeUpdateMode,
+} from "./update-check.js";
+export {
   buildUsageRecord,
   type CacheSource,
   getUsageHost,

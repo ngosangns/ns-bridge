@@ -18,6 +18,7 @@ those files.
 ns-bridge install --dry-run # preview pi + omp; DSH needs --profile
 ns-bridge install          # pi + omp; DSH needs --profile
 ns-bridge update               # this CLI, from npm
+ns-bridge update-check auto    # notify (default) | auto | off
 ns-bridge models list
 ns-bridge usage                # cache hit and tokens the plugins recorded
 ns-bridge providers disable pi grok
@@ -26,6 +27,20 @@ ns-bridge models refresh
 
 Mutating commands apply by default; pass `--dry-run` to preview them. DSH needs `--profile <name>`.
 The `desktop` profile stays with the Electron app. See [packages/cli](packages/cli).
+
+## Update notices
+
+Pi, OMP, and DSH tell you when a newer `@ngosangns/ns-bridge` is on npm. Pi and OMP show a notice at session start.
+DSH shows a dismissible banner. The registry is asked once a day. `ns-bridge update-check` picks what happens:
+
+| Mode | Behaviour |
+| --- | --- |
+| `notify` (default) | Show the notice. Run `ns-bridge update` yourself. |
+| `auto` | Run `npm install -g` in the background, log to `~/.ns-bridge/logs/update.log`, then ask for a restart. Only for a global npm install, never a checkout the hosts link to. |
+| `off` | Check nothing. `NS_BRIDGE_UPDATE_CHECK`, `CI`, and `PI_OFFLINE` also turn it off. |
+
+The host keeps the old version in memory until you restart it. Existing DSH profiles need one `ns-bridge install dsh`
+to get the banner plugin (`ns-dsh-update`).
 
 ## Sign in
 
@@ -117,8 +132,8 @@ ns-bridge install dsh --profile <profile>
 ```
 
 The CLI refuses profile `desktop`; the Electron app owns it. The install links
-the five provider bundles and writes their blocks into that profile's
-`cordis.patch.yml`:
+the five provider bundles and the update banner (`ns-dsh-update`) and writes their blocks into that
+profile's `cordis.patch.yml`:
 
 ```yaml
 - insert:
@@ -142,6 +157,8 @@ the five provider bundles and writes their blocks into that profile's
       name: 'ns-dsh-llm-qoder'
       config:
         provider: qoder
+    - id: ns-bridge-update
+      name: 'ns-dsh-update'
 
 - id: agent-default-model
   config:

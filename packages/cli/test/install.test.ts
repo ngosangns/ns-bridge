@@ -116,6 +116,10 @@ afterAll(() => {
   if (sandbox) rmSync(sandbox, { recursive: true, force: true });
 });
 
+/** Five provider bundles, then the update banner: the order a profile links them. */
+const DSH_NAMES = [...PROVIDERS.map((p) => `ns-dsh-llm-${p}`), "ns-dsh-update"].join(" ");
+const DSH_LINKS = [...PROVIDERS, "update"].map((p) => `link:${join(cliRoot, "dist", "hosts", "dsh", p)}`).join(" ");
+
 function nsBridge(args: string[]) {
   return spawnSync(process.execPath, [main, ...args], { env, encoding: "utf8" });
 }
@@ -138,16 +142,15 @@ describe("ns-bridge install/uninstall against fake hosts", () => {
 
     const patch = readFileSync(join(home, ".dsh", "profiles", "test", "cordis.patch.yml"), "utf8");
     for (const provider of PROVIDERS) expect(patch).toContain(`- id: llm-${provider}`);
+    expect(patch).toContain("- id: ns-bridge-update");
 
     const calls = readFileSync(log, "utf8").trim().split("\n");
     expect(calls[0]).toBe("pi uninstall npm:@ngosangns/ns-pi-provider");
     expect(calls[1]).toBe(`pi install ${piBundle}`);
     expect(calls[2]).toBe("omp plugin uninstall ns-omp-provider-kiro ns-omp-provider");
     expect(calls[3]).toBe(`omp plugin install ${ompBundle}`);
-    expect(calls[4]).toBe(`dsh plugin --profile test remove ${PROVIDERS.map((p) => `ns-dsh-llm-${p}`).join(" ")}`);
-    expect(calls[5]).toBe(
-      `dsh plugin --profile test add ${PROVIDERS.map((p) => `link:${join(cliRoot, "dist", "hosts", "dsh", p)}`).join(" ")}`,
-    );
+    expect(calls[4]).toBe(`dsh plugin --profile test remove ${DSH_NAMES}`);
+    expect(calls[5]).toBe(`dsh plugin --profile test add ${DSH_LINKS}`);
   });
 
   it("is safe to run twice: no duplicate Pi entries, same patch", () => {
@@ -168,15 +171,14 @@ describe("ns-bridge install/uninstall against fake hosts", () => {
     expect(result.stderr).toBe("");
     expect(result.status).toBe(0);
     const calls = readFileSync(log, "utf8").trim().split("\n").slice(before);
-    const remove = (profile: string) =>
-      `dsh plugin --profile ${profile} remove ${PROVIDERS.map((p) => `ns-dsh-llm-${p}`).join(" ")}`;
-    const add = (profile: string) =>
-      `dsh plugin --profile ${profile} add ${PROVIDERS.map((p) => `link:${join(cliRoot, "dist", "hosts", "dsh", p)}`).join(" ")}`;
+    const remove = (profile: string) => `dsh plugin --profile ${profile} remove ${DSH_NAMES}`;
+    const add = (profile: string) => `dsh plugin --profile ${profile} add ${DSH_LINKS}`;
     for (const name of ["alpha", "beta"]) {
       expect(calls).toContain(remove(name));
       expect(calls).toContain(add(name));
       const patch = readFileSync(join(home, ".dsh", "profiles", name, "cordis.patch.yml"), "utf8");
       for (const provider of PROVIDERS) expect(patch).toContain(`- id: llm-${provider}`);
+      expect(patch).toContain("- id: ns-bridge-update");
     }
     // The "test" profile holds no package.json, so the sweep leaves it alone.
     expect(calls.some((line) => line.startsWith("dsh plugin --profile test "))).toBe(false);
@@ -189,5 +191,6 @@ describe("ns-bridge install/uninstall against fake hosts", () => {
     expect(existsSync(join(home, ".omp", "plugins", "node_modules", "ns-omp-provider"))).toBe(false);
     const patch = readFileSync(join(home, ".dsh", "profiles", "test", "cordis.patch.yml"), "utf8");
     for (const provider of PROVIDERS) expect(patch).not.toContain(`- id: llm-${provider}`);
+    expect(patch).not.toContain("- id: ns-bridge-update");
   });
 });

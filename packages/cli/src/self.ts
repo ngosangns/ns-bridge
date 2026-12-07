@@ -6,6 +6,7 @@
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { compareVersions } from "./util/index.js";
 
 export const PACKAGE_NAME = "@ngosangns/ns-bridge";
 
@@ -40,17 +41,6 @@ export function parseNpmVersion(stdout: string): string | { error: string } {
     return { error: `npm did not return a version (got ${JSON.stringify(stdout.trim() || "(empty)")})` };
   }
   return version;
-}
-
-export function compareVersions(left: string, right: string): number {
-  const a = left.split(".").map((part) => Number.parseInt(part, 10));
-  const b = right.split(".").map((part) => Number.parseInt(part, 10));
-  const length = Math.max(a.length, b.length);
-  for (let index = 0; index < length; index += 1) {
-    const delta = (a[index] ?? 0) - (b[index] ?? 0);
-    if (delta !== 0) return delta > 0 ? 1 : -1;
-  }
-  return 0;
 }
 
 export function planSelfUpdate(current: string, latest: string): SelfPlan | { error: string } {

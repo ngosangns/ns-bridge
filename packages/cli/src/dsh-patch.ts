@@ -64,25 +64,50 @@ interface Override {
   disabled: boolean;
 }
 
-/** The insert snippet for one provider, no trailing newline. */
-export function renderDshBlock(provider: ProviderName): string {
+/** One plugin row ns-bridge owns in a profile's patch file. */
+export interface DshRow {
+  /** Loader id the profile addresses. */
+  id: string;
+  /** Package the row loads. */
+  name: string;
+  /** Lines under `config:`, already indented relative to it. Empty omits the key. */
+  config: readonly string[];
+}
+
+/**
+ * The row that shows the update banner and runs the background check. It is a
+ * separate plugin so five provider bundles do not each start a check.
+ */
+export const DSH_UPDATE_ROW: DshRow = { id: "ns-bridge-update", name: "ns-dsh-update", config: [] };
+
+/** The `llm-<provider>` row for one provider. */
+export function dshProviderRow(provider: ProviderName): DshRow {
+  return { id: DSH_ID[provider], name: DSH_PLUGIN[provider], config: [`provider: ${provider}`] };
+}
+
+/** The insert snippet for one row, no trailing newline. */
+export function renderDshRow(row: DshRow): string {
   return [
     "- insert:",
-    `    - id: ${DSH_ID[provider]}`,
-    `      name: '${DSH_PLUGIN[provider]}'`,
-    "      config:",
-    `        provider: ${provider}`,
+    `    - id: ${row.id}`,
+    `      name: '${row.name}'`,
+    ...(row.config.length > 0 ? ["      config:", ...row.config.map((line) => `        ${line}`)] : []),
   ].join("\n");
+}
+
+/** The insert snippet for one provider, no trailing newline. */
+export function renderDshBlock(provider: ProviderName): string {
+  return renderDshRow(dshProviderRow(provider));
 }
 
 export function dshPluginState(raw: string, provider: ProviderName): DshPluginState {
   const lines = split(raw);
-  const entry = findEntry(lines, provider);
+  const entry = findEntry(lines, DSH_ID[provider]);
   if (!entry) return "missing";
   // A `disabled: true` beside `- insert:` predates the override form; the
   // composer ignores it, but reading it as off keeps old files honest.
   if (findInsert(lines, entry.start)?.disabled) return "off";
-  return findOverride(lines, provider)?.disabled ? "off" : "on";
+  return findOverride(lines, DSH_ID[provider])?.disabled ? "off" : "on";
 }
 
 /**
@@ -92,9 +117,13 @@ export function dshPluginState(raw: string, provider: ProviderName): DshPluginSt
  * place, because appending after it would put two root nodes in one document.
  */
 export function ensureDshPlugin(raw: string, provider: ProviderName): string {
+  return ensureDshRow(raw, dshProviderRow(provider));
+}
+
+export function ensureDshRow(raw: string, row: DshRow): string {
   const lines = split(raw);
-  if (findEntry(lines, provider)) return raw;
-  const block = renderDshBlock(provider);
+  if (findEntry(lines, row.id)) return raw;
+  const block = renderDshRow(row);
   if (raw.trim() === "") return `${HEADER.join("\n")}\n${block}\n`;
   const emptyRoot = lines.findIndex((line) => line.trim() === "[]");
   if (emptyRoot >= 0) {
@@ -110,11 +139,15 @@ export function ensureDshPlugin(raw: string, provider: ProviderName): string {
  * item goes too; an item shared with other providers keeps its other rows.
  */
 export function removeDshPlugin(raw: string, provider: ProviderName): string {
+  return removeDshRow(raw, DSH_ID[provider]);
+}
+
+export function removeDshRow(raw: string, rowId: string): string {
   const lines = split(raw);
-  if (!findOverride(lines, provider) && !findEntry(lines, provider)) return raw;
-  const override = findOverride(lines, provider);
+  if (!findOverride(lines, rowId) && !findEntry(lines, rowId)) return raw;
+  const override = findOverride(lines, rowId);
   if (override) lines.splice(override.start, override.end - override.start);
-  const entry = findEntry(lines, provider);
+  const entry = findEntry(lines, rowId);
   if (entry) {
     const item = findInsert(lines, entry.start);
     if (item && countEntries(lines, item) === 1) {
@@ -142,7 +175,7 @@ export function removeDshPlugin(raw: string, provider: ProviderName): string {
  */
 export function setDshPluginEnabled(raw: string, provider: ProviderName, enabled: boolean): string {
   const lines = split(raw);
-  const entry = findEntry(lines, provider);
+  const entry = findEntry(lines, DSH_ID[provider]);
   if (!entry) return raw;
   let changed = false;
 
@@ -156,7 +189,7 @@ export function setDshPluginEnabled(raw: string, provider: ProviderName, enabled
     }
   }
 
-  const override = findOverride(lines, provider);
+  const override = findOverride(lines, DSH_ID[provider]);
   if (enabled) {
     if (override) {
       lines.splice(override.start, override.end - override.start);
@@ -179,8 +212,8 @@ function indentOf(line: string): number {
   return /^\s*/.exec(line)?.[0].length ?? 0;
 }
 
-function findEntry(lines: readonly string[], provider: ProviderName): Entry | undefined {
-  const id = `- id: ${DSH_ID[provider]}`;
+function findEntry(lines: readonly string[], rowId: string): Entry | undefined {
+  const id = `- id: ${rowId}`;
   const start = lines.findIndex((line) => line.trim() === id);
   if (start < 0) return undefined;
   const indent = indentOf(lines[start] ?? "");
@@ -219,8 +252,8 @@ function findInsert(
 }
 
 /** The top-level `- id: llm-<p>` override entry, which is what toggles the plugin. */
-function findOverride(lines: readonly string[], provider: ProviderName): Override | undefined {
-  const start = lines.findIndex((line) => /^- id: /.test(line) && line.slice(6).trim() === DSH_ID[provider]);
+function findOverride(lines: readonly string[], rowId: string): Override | undefined {
+  const start = lines.findIndex((line) => /^- id: /.test(line) && line.slice(6).trim() === rowId);
   if (start < 0) return undefined;
   let end = start + 1;
   while (end < lines.length && (lines[end].trim() === "" || indentOf(lines[end]) > 0)) end += 1;

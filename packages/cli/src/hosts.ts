@@ -16,14 +16,26 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { homedir } from "node:os";
 import { dirname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DSH_PLUGIN, ensureDshPlugin, removeDshPlugin } from "./dsh-patch.js";
+import {
+  DSH_PLUGIN,
+  DSH_UPDATE_ROW,
+  ensureDshPlugin,
+  ensureDshRow,
+  removeDshPlugin,
+  removeDshRow,
+} from "./dsh-patch.js";
 import { PROVIDERS, type ProviderName } from "./selection.js";
 
 export const CLI_PACKAGE = "@ngosangns/ns-bridge";
 export const PI_SOURCE = "npm:@ngosangns/ns-pi-provider";
 /** npm plugins the CLI used to install. Install/update migrates off them; uninstall removes them. */
 export const OMP_LEGACY_PACKAGES = ["ns-omp-provider-kiro", "ns-omp-provider"] as const;
-export const DSH_PACKAGES: readonly string[] = PROVIDERS.map((provider) => DSH_PLUGIN[provider]);
+/** The DSH plugin that shows the update banner. Installed beside the provider bundles. */
+export const DSH_UPDATE_PACKAGE = DSH_UPDATE_ROW.name;
+export const DSH_PACKAGES: readonly string[] = [
+  ...PROVIDERS.map((provider) => DSH_PLUGIN[provider]),
+  DSH_UPDATE_PACKAGE,
+];
 
 export type Host = "pi" | "omp" | "dsh";
 export type HostAction = "install" | "update" | "uninstall";
@@ -76,6 +88,16 @@ export function dshBundleDir(paths: HostPaths, provider: ProviderName): string {
   return join(paths.cliRoot, "dist", "hosts", "dsh", provider);
 }
 
+/** The prebuilt update-banner plugin for DSH. */
+export function dshUpdateBundleDir(paths: HostPaths): string {
+  return join(paths.cliRoot, "dist", "hosts", "dsh", "update");
+}
+
+/** Every DSH bundle directory a profile links, in link order. */
+function dshLinkDirs(paths: HostPaths): string[] {
+  return [...PROVIDERS.map((provider) => dshBundleDir(paths, provider)), dshUpdateBundleDir(paths)];
+}
+
 /**
  * Bundle directories this CLI ships, labelled for `status`. A host that was
  * installed from this CLI points into them, so a missing one means the host is
@@ -86,6 +108,7 @@ export function missingHostBundles(paths: HostPaths): string[] {
     ["pi", hostBundleDir(paths, "pi")],
     ["omp", hostBundleDir(paths, "omp")],
     ...PROVIDERS.map((provider): [string, string] => [`dsh/${provider}`, dshBundleDir(paths, provider)]),
+    ["dsh/update", dshUpdateBundleDir(paths)],
   ];
   return dirs.filter(([, dir]) => !hasBundle(dir)).map(([label]) => label);
 }
@@ -263,7 +286,7 @@ function dshSteps(action: HostAction, profile: string, paths: HostPaths, desktop
       { host: "dsh", label: `remove provider blocks from ${patch}`, apply: () => removeDshPatch(patch) },
     ];
   }
-  const links = PROVIDERS.map((provider) => `link:${dshBundleDir(paths, provider)}`);
+  const links = dshLinkDirs(paths).map((dir) => `link:${dir}`);
   return [
     // The npm registry packages the CLI used to ship go first: a profile holding
     // both ns-dsh-llm-kiro and the link would load the same plugin twice.
@@ -293,8 +316,11 @@ function syncDshDeps(dir: string, action: HostAction, paths: HostPaths): string 
   }
   const packages = dependencies as Record<string, unknown>;
   let changed = 0;
-  for (const provider of PROVIDERS) {
-    const name = DSH_PLUGIN[provider];
+  const wanted: Array<[string, string]> = [
+    ...PROVIDERS.map((provider): [string, string] => [DSH_PLUGIN[provider], dshBundleDir(paths, provider)]),
+    [DSH_UPDATE_PACKAGE, dshUpdateBundleDir(paths)],
+  ];
+  for (const [name, dir] of wanted) {
     if (action === "uninstall") {
       if (name in packages) {
         delete packages[name];
@@ -302,7 +328,7 @@ function syncDshDeps(dir: string, action: HostAction, paths: HostPaths): string 
       }
       continue;
     }
-    const link = `link:${dshBundleDir(paths, provider)}`;
+    const link = `link:${dir}`;
     if (packages[name] !== link) {
       packages[name] = link;
       changed += 1;
@@ -319,7 +345,7 @@ function missingBundles(hosts: readonly Host[], profiles: readonly string[], pat
   if (hosts.includes("omp")) dirs.push(hostBundleDir(paths, "omp"));
   // With no profile to touch, missing DSH bundles must not block Pi and OMP.
   if (hosts.includes("dsh") && profiles.length > 0) {
-    for (const provider of PROVIDERS) dirs.push(dshBundleDir(paths, provider));
+    dirs.push(...dshLinkDirs(paths));
   }
   const missing = dirs.filter((dir) => !hasBundle(dir));
   if (missing.length === 0) return undefined;
@@ -397,6 +423,7 @@ function ensureDshPatch(patch: string): string | { error: string } {
   if (typeof raw !== "string") return raw;
   let next = raw;
   for (const provider of PROVIDERS) next = ensureDshPlugin(next, provider);
+  next = ensureDshRow(next, DSH_UPDATE_ROW);
   if (next === raw) return `${patch}: provider blocks already present`;
   mkdirSync(dirname(patch), { recursive: true });
   writeFileSync(patch, next, "utf8");
@@ -409,6 +436,7 @@ function removeDshPatch(patch: string): string | { error: string } {
   if (raw.trim() === "") return `${patch}: not found`;
   let next = raw;
   for (const provider of PROVIDERS) next = removeDshPlugin(next, provider);
+  next = removeDshRow(next, DSH_UPDATE_ROW.id);
   if (next === raw) return `${patch}: no ns-bridge provider blocks`;
   writeFileSync(patch, next, "utf8");
   return `${patch}: ns-bridge provider blocks removed`;
