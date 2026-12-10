@@ -1,6 +1,6 @@
 {
   "name": "@ngosangns/ns-bridge",
-  "version": "0.1.36",
+  "version": "0.1.37",
   "description": "Install ns-bridge providers into Pi, OMP, and DSH from prebuilt local bundles.",
   "type": "module",
   "license": "MIT",
