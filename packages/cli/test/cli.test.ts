@@ -380,7 +380,7 @@ describe("ns-bridge", () => {
     });
     expect(code).toBe(0);
     expect(io.stdout.join("\n")).toContain(
-      "# host bundles missing (pi, omp, dsh/kiro, dsh/devin, dsh/grok, dsh/arnict, dsh/qoder, dsh/update); re-run ns-bridge install",
+      "# host bundles missing (pi, omp, opencode, dsh/kiro, dsh/devin, dsh/grok, dsh/arnict, dsh/qoder, dsh/update); re-run ns-bridge install",
     );
   });
 
@@ -474,7 +474,7 @@ describe("ns-bridge", () => {
     const selection = join(dir, "providers.json");
     const code = await run(["providers", "disable", "pi", "grok", "--dry-run"], {
       ...io,
-      providerPaths: { selection, piSettings: join(dir, "missing.json"), dshHome: dir },
+      providerPaths: { selection, piSettings: join(dir, "missing.json"), dshHome: dir, opencodeLinked: false },
     });
     expect(code).toBe(0);
     expect(io.stdout[0]).toBe("# dry-run (run without --dry-run to apply)");
@@ -487,7 +487,7 @@ describe("ns-bridge", () => {
     const selection = join(dir, "providers.json");
     const piSettings = join(dir, "settings.json");
     writeFileSync(piSettings, JSON.stringify({ packages: ["npm:@ngosangns/ns-pi-provider"] }));
-    const paths = { selection, piSettings, dshHome: dir };
+    const paths = { selection, piSettings, dshHome: dir, opencodeLinked: false };
     const io = capture();
     expect(await run(["providers", "disable", "pi", "devin"], { ...io, providerPaths: paths })).toBe(0);
     // Only the choice is written. Defaults stay out of the file, so no reader mistakes one for a choice.
@@ -516,7 +516,7 @@ describe("ns-bridge", () => {
     expect(
       await run(["providers", "enable", "pi", "arnict"], {
         ...io,
-        providerPaths: { selection, piSettings, dshHome: dir },
+        providerPaths: { selection, piSettings, dshHome: dir, opencodeLinked: false },
       }),
     ).toBe(0);
     expect(io.stdout.join("\n")).toContain("arnict on");
@@ -527,7 +527,10 @@ describe("ns-bridge", () => {
     function setup() {
       const dir = mkdtempSync(join(tmpdir(), "ns-bridge-cli-"));
       const selection = join(dir, "providers.json");
-      return { selection, paths: { selection, piSettings: join(dir, "missing.json"), dshHome: dir } };
+      return {
+        selection,
+        paths: { selection, piSettings: join(dir, "missing.json"), dshHome: dir, opencodeLinked: false },
+      };
     }
 
     it("refuses to enable devin or grok for omp, says why, and writes nothing", async () => {
@@ -609,7 +612,12 @@ describe("ns-bridge", () => {
         "",
       ].join("\n"),
     );
-    const paths = { selection: join(dir, "providers.json"), piSettings: join(dir, "settings.json"), dshHome: dir };
+    const paths = {
+      selection: join(dir, "providers.json"),
+      piSettings: join(dir, "settings.json"),
+      dshHome: dir,
+      opencodeLinked: false,
+    };
     const off = capture();
     expect(
       await run(["providers", "disable", "dsh", "grok", "--profile", "headless"], {
@@ -644,7 +652,12 @@ describe("ns-bridge", () => {
         "",
       ].join("\n"),
     );
-    const paths = { selection: join(dir, "providers.json"), piSettings: join(dir, "settings.json"), dshHome: dir };
+    const paths = {
+      selection: join(dir, "providers.json"),
+      piSettings: join(dir, "settings.json"),
+      dshHome: dir,
+      opencodeLinked: false,
+    };
     const off = capture();
     expect(
       await run(["providers", "disable", "dsh", "arnict", "--profile", "headless"], {
@@ -675,6 +688,7 @@ describe("ns-bridge", () => {
           selection: join(emptyDir, "providers.json"),
           piSettings: join(emptyDir, "s.json"),
           dshHome: emptyDir,
+          opencodeLinked: false,
         },
       }),
     ).toBe(1);

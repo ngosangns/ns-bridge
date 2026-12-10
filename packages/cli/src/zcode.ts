@@ -32,11 +32,19 @@ import {
   type CatalogEntry,
   type CatalogPaths,
   type CatalogReport,
+  catalogEntries,
   catalogPaths,
   readCatalogs,
   type Vendor,
 } from "./catalog.js";
 import type { Runner } from "./cli.js";
+import {
+  DEFAULT_REASONING_LEVEL,
+  derivedThresholdTokens,
+  realContextWindow,
+  reasoningLevels,
+  supportsImage,
+} from "./compaction-policy.js";
 import { formatCommand } from "./hosts.js";
 import { readSelectionFile, resolveSelection, selectionPath } from "./selection.js";
 import { DEFAULT_ZCODE_PORT, ensureZcodeServeConfig, readZcodeServeConfig } from "./zcode-config.js";
@@ -82,55 +90,6 @@ export interface ZcodeModelWindow {
 }
 
 /**
- * Kiro compaction thresholds for models whose catalog entry records none,
- * copied from kiro-core `long-context.ts`. Copied rather than imported: tsc
- * emits dist/zcode.js verbatim, and the published CLI ships no runtime
- * dependency on the cores — scripts/build.mjs bundles the only entries allowed
- * to import them.
- */
-const KIRO_CLAUDE_COMPACTION_TARGET = 150000;
-const KIRO_LONG_CONTEXT_THRESHOLDS: Readonly<Record<string, number>> = {
-  "gpt-5-6-luna": 272000,
-  "gpt-5-6-sol": 272000,
-  "gpt-5-6-terra": 272000,
-};
-
-/**
- * Arnict's GLM 5.3 compaction policy, copied from ns-arnict-core for the same
- * reason kiro's is copied above: every id the `zai/glm-5.3` prefix covers runs
- * in the vendor's 400K agentic standard window, compacting with the shared
- * 16,384 reserve, while Arnict serves those ids against a native 1,048,576
- * window. `arnictGlm53Id` mirrors isArnictGlm53Id.
- */
-export const ARNICT_GLM_STANDARD_CONTEXT_WINDOW = 400_000;
-const ARNICT_GLM_NATIVE_CONTEXT_WINDOW = 1_048_576;
-
-export function arnictGlm53Id(id: string): boolean {
-  return /^zai\/glm-5\.3(?:[-.:/].*)?$/i.test(id);
-}
-
-/**
- * Where ns-bridge's per-model policy compacts a model whose catalog recorded
- * no threshold. Kiro: a Claude model with a window past 200K compacts at the
- * 150K target; everything else compacts where the OMP provider's default rule
- * lands on the model's standard-price window — OMP holds back
- * max(floor(0.15·W), 16384) of a window W (the OMP adapter's
- * `ompWindowForThreshold`) — so ZCode compacts where OMP does: 170000 at 200K,
- * 231200 at the 272K GPT-5.6 tier. The other vendors' cores record the window
- * minus its 16384 reservation (ns-core-utils `compactionBudget`).
- */
-export function derivedThresholdTokens(vendor: Vendor, entry: CatalogEntry & { contextWindow: number }): number {
-  if (vendor === "kiro") {
-    if (entry.id.startsWith("claude-") && entry.contextWindow > 200000) return KIRO_CLAUDE_COMPACTION_TARGET;
-    const threshold = KIRO_LONG_CONTEXT_THRESHOLDS[entry.id];
-    const standard = threshold !== undefined && threshold < entry.contextWindow ? threshold : entry.contextWindow;
-    return standard - Math.max(Math.floor(standard * 0.15), 16384);
-  }
-  if (vendor === "arnict" && arnictGlm53Id(entry.id)) return ARNICT_GLM_STANDARD_CONTEXT_WINDOW - 16384;
-  return entry.contextWindow - Math.min(entry.maxTokens ?? 16384, 16384);
-}
-
-/**
  * ZCode compacts at W - min(min(maxOutputTokens ?? 32000, 21000), W) - 13000
  * for a reported window W. Reporting W = threshold + 13000 +
  * min(maxOutputTokens, 21000), capped at the real window, lands the
@@ -143,42 +102,11 @@ export function derivedThresholdTokens(vendor: Vendor, entry: CatalogEntry & { c
 export function zcodeModelWindow(entry: CatalogEntry & { contextWindow: number }, vendor: Vendor): ZcodeModelWindow {
   const maxOutputTokens = entry.maxTokens ?? 32000;
   const threshold = entry.thresholdTokens ?? derivedThresholdTokens(vendor, entry);
-  const realWindow =
-    entry.maxContextWindow ?? (arnictGlm53Id(entry.id) ? ARNICT_GLM_NATIVE_CONTEXT_WINDOW : entry.contextWindow);
-  const window = Math.min(realWindow, threshold + 13000 + Math.min(maxOutputTokens, 21000));
+  const window = Math.min(realContextWindow(entry), threshold + 13000 + Math.min(maxOutputTokens, 21000));
   return { window, maxOutputTokens };
 }
 
-export function supportsImage(entry: CatalogEntry): boolean {
-  return entry.input?.includes("image") ?? false;
-}
-
 // --- plan ---
-
-/**
- * Reasoning levels every non-grok model rule publishes — the BridgeEffort
- * vocabulary the anthropic-messages bridge maps via toBridgeEffort (bridge-core
- * effort.ts accepts each of them). ZCode ignores a defaultModelSelection
- * whose options.reasoningLevel is missing from the selected model's values,
- * so the rules must carry them explicitly.
- */
-export const ZCODE_REASONING_LEVELS: readonly string[] = ["low", "medium", "high", "xhigh", "max"];
-
-/**
- * Grok's ladder without "max": grok's Responses API answers effort "max" with
- * 400 Invalid reasoning effort, so publishing it would let ZCode pick a level
- * every grok request rejects. Derived from ZCODE_REASONING_LEVELS so the
- * ordering, and the default "high" in it, cannot drift between vendors.
- */
-export const ZCODE_GROK_REASONING_LEVELS: readonly string[] = ZCODE_REASONING_LEVELS.filter((level) => level !== "max");
-
-/** The levels a vendor's model rules publish: grok without "max", every other vendor the full ladder. */
-export function zcodeReasoningLevels(vendor: Vendor): readonly string[] {
-  return vendor === "grok" ? ZCODE_GROK_REASONING_LEVELS : ZCODE_REASONING_LEVELS;
-}
-
-/** The level --default pins in defaultModelSelection; in every vendor's levels. */
-export const ZCODE_DEFAULT_REASONING_LEVEL = "high";
 
 export interface ZcodeModelRule {
   providerId: string;
@@ -218,7 +146,7 @@ export function planZcodeProviders(
       skipped.push({ vendor: report.vendor, reason: `no catalog (${report.state})` });
       continue;
     }
-    const entries = dedupeById(report.groups.flatMap((group) => group.entries));
+    const entries = catalogEntries(report);
     const usable = entries.filter(
       (entry): entry is CatalogEntry & { contextWindow: number } => entry.contextWindow !== undefined,
     );
@@ -243,7 +171,7 @@ export function planZcodeProviders(
             properties: { contextWindow: window, inputFormat: { supportsImage: supportsImage(entry) } },
             optionSpecs: {
               maxOutputTokens: { max: maxOutputTokens },
-              reasoningLevel: { values: zcodeReasoningLevels(report.vendor) },
+              reasoningLevel: { values: reasoningLevels(report.vendor) },
             },
           },
         };
@@ -252,18 +180,6 @@ export function planZcodeProviders(
     });
   }
   return { providers, skipped };
-}
-
-/** Kiro lists the same model per region and profile; the provider wants each id once. */
-function dedupeById(entries: readonly CatalogEntry[]): CatalogEntry[] {
-  const seen = new Set<string>();
-  const out: CatalogEntry[] = [];
-  for (const entry of entries) {
-    if (seen.has(entry.id)) continue;
-    seen.add(entry.id);
-    out.push(entry);
-  }
-  return out;
 }
 
 // --- merge ---
@@ -783,7 +699,7 @@ async function zcodeSetup(options: ZcodeCommandOptions, home: string, platform: 
     defaultModel = {
       providerId: provider.providerId,
       modelId: wanted.modelId,
-      options: { reasoningLevel: ZCODE_DEFAULT_REASONING_LEVEL },
+      options: { reasoningLevel: DEFAULT_REASONING_LEVEL },
     };
   }
 

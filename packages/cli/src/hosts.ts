@@ -12,7 +12,17 @@
 
 import { spawnSync } from "node:child_process";
 import type { Dirent } from "node:fs";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,7 +47,7 @@ export const DSH_PACKAGES: readonly string[] = [
   DSH_UPDATE_PACKAGE,
 ];
 
-export type Host = "pi" | "omp" | "dsh";
+export type Host = "pi" | "omp" | "dsh" | "opencode";
 export type HostAction = "install" | "update" | "uninstall";
 
 export interface HostPaths {
@@ -66,21 +76,48 @@ export interface HostPlan {
   error?: string;
 }
 
+/** What `install` with no host argument targets, besides OpenCode (see `parseHosts`). */
 const HOSTS: readonly Host[] = ["pi", "omp", "dsh"];
 
-export function parseHosts(target: string | undefined): Host[] | { error: string } {
-  if (!target || target === "all") return [...HOSTS];
-  if (target === "pi" || target === "omp" || target === "dsh") return [target];
-  return { error: `unknown host ${target} (expected pi, omp, dsh, or all)` };
+/**
+ * With no target, or `all`, OpenCode joins only when `paths` is given and its
+ * config directory already exists: a machine without OpenCode is not touched.
+ */
+export function parseHosts(target: string | undefined, paths?: HostPaths): Host[] | { error: string } {
+  if (!target || target === "all") {
+    const hosts = [...HOSTS];
+    if (paths && existsSync(opencodeConfigDir(paths))) hosts.push("opencode");
+    return hosts;
+  }
+  if (target === "pi" || target === "omp" || target === "dsh" || target === "opencode") return [target];
+  return { error: `unknown host ${target} (expected pi, omp, dsh, opencode, or all)` };
 }
 
 export function defaultHostPaths(env: NodeJS.ProcessEnv = process.env, home = homedir()): HostPaths {
   return { cliRoot: resolve(dirname(fileURLToPath(import.meta.url)), ".."), env, home };
 }
 
-/** The prebuilt Pi or OMP extension directory. */
+/** The prebuilt Pi, OMP, or OpenCode extension directory. */
 export function hostBundleDir(paths: HostPaths, host: Exclude<Host, "dsh">): string {
   return join(paths.cliRoot, "dist", "hosts", host);
+}
+
+/** OpenCode's config directory: `OPENCODE_CONFIG_DIR`, else `$XDG_CONFIG_HOME/opencode`, else `~/.config/opencode`. */
+export function opencodeConfigDir(paths: HostPaths): string {
+  const override = paths.env.OPENCODE_CONFIG_DIR?.trim();
+  if (override) return override;
+  return join(paths.env.XDG_CONFIG_HOME?.trim() || join(paths.home, ".config"), "opencode");
+}
+
+/** Where the OpenCode plugin is linked. OpenCode loads every plugin directory under `plugins/`. */
+export function opencodePluginLink(paths: HostPaths): string {
+  return join(opencodeConfigDir(paths), "plugins", "ns-bridge");
+}
+
+/** Whether the OpenCode plugin link is an ns-bridge link. */
+export function opencodeLinked(paths: HostPaths): boolean {
+  const link = inspectLink(opencodePluginLink(paths));
+  return link.kind === "symlink" && isOpencodeBundlePath(link.target);
 }
 
 /** The prebuilt extension directory for one DSH provider. */
@@ -107,6 +144,7 @@ export function missingHostBundles(paths: HostPaths): string[] {
   const dirs: Array<[string, string]> = [
     ["pi", hostBundleDir(paths, "pi")],
     ["omp", hostBundleDir(paths, "omp")],
+    ["opencode", hostBundleDir(paths, "opencode")],
     ...PROVIDERS.map((provider): [string, string] => [`dsh/${provider}`, dshBundleDir(paths, provider)]),
     ["dsh/update", dshUpdateBundleDir(paths)],
   ];
@@ -213,7 +251,10 @@ export function planHostCommands(
   for (const host of hosts) {
     if (host === "pi") steps.push(...piSteps(action, paths));
     else if (host === "omp") steps.push(...ompSteps(action, paths));
-    else
+    else if (host === "opencode") {
+      steps.push(...opencodeSteps(action, paths));
+      notes.push(...opencodeNotes(action, paths));
+    } else
       for (const name of profiles) {
         if (isDesktop(name) && desktopRunning()) {
           notes.push(`# dsh ${name} skipped: quit the DeepSeek Harness app to edit it`);
@@ -259,6 +300,101 @@ function ompSteps(action: HostAction, paths: HostPaths): HostStep[] {
     { host: "omp", argv: ["omp", "plugin", "uninstall", ...OMP_LEGACY_PACKAGES], tolerate: true },
     { host: "omp", argv: ["omp", "plugin", "install", hostBundleDir(paths, "omp")] },
   ];
+}
+
+function opencodeSteps(action: HostAction, paths: HostPaths): HostStep[] {
+  const link = opencodePluginLink(paths);
+  if (action === "uninstall") {
+    return [{ host: "opencode", label: `remove ${link}`, apply: () => unlinkOpencode(link) }];
+  }
+  const bundle = hostBundleDir(paths, "opencode");
+  return [{ host: "opencode", label: `link ${link} -> ${bundle}`, apply: () => linkOpencode(link, bundle) }];
+}
+
+function opencodeNotes(action: HostAction, paths: HostPaths): string[] {
+  const notes = ["# opencode: run `opencode service restart` to load the change"];
+  if (action === "uninstall") return notes;
+  const taken = opencodeDefinedProviders(paths);
+  if (taken.length > 0) {
+    notes.push(
+      `# opencode: ${join(opencodeConfigDir(paths), "opencode.json")} also defines ${taken.join(", ")}; ` +
+        "the ns-bridge plugin registers the same provider ids",
+    );
+  }
+  return notes;
+}
+
+/** Provider ids in opencode.json that the plugin registers too. A file that is not plain JSON is not read. */
+function opencodeDefinedProviders(paths: HostPaths): string[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(join(opencodeConfigDir(paths), "opencode.json"), "utf8"));
+  } catch {
+    return [];
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return [];
+  const record = parsed as Record<string, unknown>;
+  const defined = new Set<string>();
+  for (const key of ["providers", "provider"]) {
+    const section = record[key];
+    if (typeof section === "object" && section !== null && !Array.isArray(section)) {
+      for (const id of Object.keys(section)) defined.add(id);
+    }
+  }
+  return PROVIDERS.filter((provider) => defined.has(provider));
+}
+
+type LinkState = { kind: "missing" } | { kind: "other" } | { kind: "symlink"; target: string };
+
+function inspectLink(link: string): LinkState {
+  let stat: ReturnType<typeof lstatSync>;
+  try {
+    stat = lstatSync(link);
+  } catch (error) {
+    if (isMissingFile(error)) return { kind: "missing" };
+    return { kind: "other" };
+  }
+  if (!stat.isSymbolicLink()) return { kind: "other" };
+  return { kind: "symlink", target: resolve(dirname(link), readlinkSync(link)) };
+}
+
+/** A link target that is a prebuilt ns-bridge OpenCode bundle, of this CLI or an older copy. */
+function isOpencodeBundlePath(target: string): boolean {
+  return normalize(target)
+    .replace(/[\\/]+$/, "")
+    .endsWith(join("dist", "hosts", "opencode"));
+}
+
+function linkOpencode(link: string, bundle: string): string | { error: string } {
+  const current = inspectLink(link);
+  try {
+    if (current.kind === "other" || (current.kind === "symlink" && !isOpencodeBundlePath(current.target))) {
+      return { error: `${link} exists and is not an ns-bridge link; move it away, then run install again` };
+    }
+    if (current.kind === "symlink") {
+      if (normalize(current.target) === normalize(bundle)) return `${link}: already linked`;
+      unlinkSync(link);
+    }
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(bundle, link, "dir");
+    return `${link}: ${current.kind === "symlink" ? "relinked" : "linked"} to ${bundle}`;
+  } catch (error) {
+    return { error: `could not link ${link}: ${describe(error)}` };
+  }
+}
+
+function unlinkOpencode(link: string): string | { error: string } {
+  const current = inspectLink(link);
+  if (current.kind === "missing") return `${link}: not linked`;
+  if (current.kind === "other" || !isOpencodeBundlePath(current.target)) {
+    return `${link}: not an ns-bridge link, left alone`;
+  }
+  try {
+    unlinkSync(link);
+    return `${link}: removed`;
+  } catch (error) {
+    return { error: `could not remove ${link}: ${describe(error)}` };
+  }
 }
 
 function dshSteps(action: HostAction, profile: string, paths: HostPaths, desktop: boolean): HostStep[] {
@@ -343,6 +479,7 @@ function missingBundles(hosts: readonly Host[], profiles: readonly string[], pat
   const dirs: string[] = [];
   if (hosts.includes("pi")) dirs.push(hostBundleDir(paths, "pi"));
   if (hosts.includes("omp")) dirs.push(hostBundleDir(paths, "omp"));
+  if (hosts.includes("opencode")) dirs.push(hostBundleDir(paths, "opencode"));
   // With no profile to touch, missing DSH bundles must not block Pi and OMP.
   if (hosts.includes("dsh") && profiles.length > 0) {
     dirs.push(...dshLinkDirs(paths));

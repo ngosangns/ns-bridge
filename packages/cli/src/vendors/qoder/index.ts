@@ -20,6 +20,7 @@ export {
   type QoderModelInfoFields,
   type QoderModelSpec,
   qoderBootstrapModels,
+  qoderCatalogCacheDir,
   qoderCatalogPath,
   qoderModelFromInfo,
   qoderModelInfosFromVendorCatalog,

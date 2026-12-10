@@ -90,9 +90,17 @@ export default defineConfig({
       },
       {
         test: {
+          name: "opencode",
+          include: [`${cli}/test/adapters/opencode/**/*.test.ts`],
+          // Importing the adapter pulls every bundled backend into the module graph.
+          testTimeout: 20_000,
+        },
+      },
+      {
+        test: {
           name: "cli",
           include: [`${cli}/test/*.test.ts`],
-          // serve.test.ts imports src/serve-entry.js, which pulls every bundled
+          // serve.test.ts imports src/adapters/local/backends.js, which pulls every bundled
           // backend into the module graph. That first import measured 4057ms
           // under load, just inside the default 5s budget.
           testTimeout: 20_000,

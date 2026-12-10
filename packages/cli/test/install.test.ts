@@ -1,5 +1,15 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -110,6 +120,8 @@ beforeAll(() => {
   delete env.NS_BRIDGE_PROVIDERS;
   delete env.PI_CODING_AGENT_DIR;
   delete env.DSH_HOME;
+  delete env.OPENCODE_CONFIG_DIR;
+  delete env.XDG_CONFIG_HOME;
 });
 
 afterAll(() => {
@@ -192,5 +204,37 @@ describe("ns-bridge install/uninstall against fake hosts", () => {
     const patch = readFileSync(join(home, ".dsh", "profiles", "test", "cordis.patch.yml"), "utf8");
     for (const provider of PROVIDERS) expect(patch).not.toContain(`- id: llm-${provider}`);
     expect(patch).not.toContain("- id: ns-bridge-update");
+  });
+});
+
+describe("ns-bridge install opencode on an isolated HOME", () => {
+  const link = () => join(home, ".config", "opencode", "plugins", "ns-bridge");
+  const bundle = join(cliRoot, "dist", "hosts", "opencode");
+
+  it("is left out of a plain install while OpenCode has no config directory", () => {
+    const result = nsBridge(["install", "--dry-run"]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain("opencode");
+  });
+
+  it("links the built bundle, which holds the plugin, its manifest, and the Qoder wasm", () => {
+    const result = nsBridge(["install", "opencode"]);
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("opencode service restart");
+    expect(lstatSync(link()).isSymbolicLink()).toBe(true);
+    expect(readlinkSync(link())).toBe(bundle);
+    const manifest = JSON.parse(readFileSync(join(link(), "package.json"), "utf8"));
+    expect(manifest.exports["."].default).toBe("./dist/index.js");
+    expect(existsSync(join(link(), "dist", "index.js"))).toBe(true);
+    expect(existsSync(join(link(), "vendor", "qoder-auth.wasm"))).toBe(true);
+  });
+
+  it("joins a plain install once the config directory exists, and uninstall removes only the link", () => {
+    expect(nsBridge(["install", "--dry-run"]).stdout).toContain(`link ${link()}`);
+    const result = nsBridge(["uninstall", "opencode"]);
+    expect(result.status).toBe(0);
+    expect(existsSync(link())).toBe(false);
+    expect(existsSync(join(home, ".config", "opencode"))).toBe(true);
   });
 });

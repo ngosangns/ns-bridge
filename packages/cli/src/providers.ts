@@ -17,7 +17,15 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { DSH_ID, DSH_PLUGIN, dshPluginState, setDshPluginEnabled } from "./dsh-patch.js";
-import { dshDesktopRunning, dshProfiles, type Host, isPiBundleSource, PI_SOURCE, parseHosts } from "./hosts.js";
+import {
+  dshDesktopRunning,
+  dshProfiles,
+  type Host,
+  isPiBundleSource,
+  opencodeLinked,
+  PI_SOURCE,
+  parseHosts,
+} from "./hosts.js";
 import {
   PROVIDERS,
   type ProviderName,
@@ -55,6 +63,8 @@ export interface ProviderPaths {
   selection: string;
   piSettings: string;
   dshHome: string;
+  /** Whether the OpenCode plugin link is in place; a provider switch does nothing without it. */
+  opencodeLinked: boolean;
 }
 
 export function providerPaths(env: NodeJS.ProcessEnv = process.env, home = homedir()): ProviderPaths {
@@ -63,6 +73,7 @@ export function providerPaths(env: NodeJS.ProcessEnv = process.env, home = homed
     selection: selectionPath(env, home),
     piSettings: join(piDir, "settings.json"),
     dshHome: env.DSH_HOME ?? join(home, ".dsh"),
+    opencodeLinked: opencodeLinked({ cliRoot: "", home, env }),
   };
 }
 
@@ -82,7 +93,7 @@ export function planProviders(
   const hosts = parseHosts(hostTarget);
   if ("error" in hosts) return { steps: [], notes: [], error: hosts.error };
   if (action !== "status" && hosts.length !== 1) {
-    return { steps: [], notes: [], error: "enable and disable need one host: pi, omp, or dsh" };
+    return { steps: [], notes: [], error: "enable and disable need one host: pi, omp, dsh, or opencode" };
   }
 
   let provider: ProviderName | undefined;
@@ -191,6 +202,7 @@ function readHostProvider(
   if (host === "pi" && !piPackageInstalled(paths.piSettings)) {
     return { on: false, note: "package not installed" };
   }
+  if (host === "opencode" && !paths.opencodeLinked) return { on: false, note: "plugin not linked" };
   const on = resolveSelection(readSelectionFile(paths.selection))[provider];
   return { on, note: on ? undefined : "not registered" };
 }
@@ -242,6 +254,13 @@ function mutateStep(
       host,
       line: `pi ${provider} ${enabled ? "on" : "off"}`,
       apply: () => ({ error: "pi package @ngosangns/ns-pi-provider is not installed" }),
+    };
+  }
+  if (host === "opencode" && !paths.opencodeLinked) {
+    return {
+      host,
+      line: `opencode ${provider} ${enabled ? "on" : "off"}`,
+      apply: () => ({ error: "the ns-bridge OpenCode plugin is not linked; run ns-bridge install opencode" }),
     };
   }
   return {

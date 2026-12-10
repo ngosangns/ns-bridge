@@ -1,7 +1,7 @@
 # ns-bridge
 
 Kiro, Devin, Grok, Arnict, and Qoder for [Pi](https://pi.dev), [OMP](https://github.com/can1357/oh-my-pi),
-and the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness).
+[OpenCode](https://opencode.ai), and the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness).
 
 The published package is [`@ngosangns/ns-bridge`](https://www.npmjs.com/package/@ngosangns/ns-bridge):
 
@@ -11,12 +11,12 @@ ns-bridge help
 ```
 
 `ns-bridge` ships the host extensions prebuilt, registers them with Pi, OMP,
-and DSH, and writes model catalogs in its own process. Pi, OMP, and DSH read
+DSH, and OpenCode, and writes model catalogs in its own process. The hosts read
 those files.
 
 ```bash
-ns-bridge install --dry-run # preview pi + omp; DSH needs --profile
-ns-bridge install          # pi + omp; DSH needs --profile
+ns-bridge install --dry-run # preview pi + omp (+ opencode if it is set up); DSH needs --profile
+ns-bridge install          # pi + omp (+ opencode if it is set up); DSH needs --profile
 ns-bridge update               # this CLI, from npm
 ns-bridge update-check auto    # notify (default) | auto | off
 ns-bridge models list
@@ -165,6 +165,34 @@ profile's `cordis.patch.yml`:
     provider: kiro
     model: claude-sonnet-4-6
 ```
+
+## OpenCode
+
+```bash
+ns-bridge install opencode
+opencode service restart
+opencode models | grep '^kiro/'
+opencode run -m kiro/claude-sonnet-4-6#high "hi"
+```
+
+For OpenCode V2 only (tested on 2.3.0). `install opencode` links the prebuilt plugin into
+`<config dir>/plugins/ns-bridge`, where the config dir is `OPENCODE_CONFIG_DIR`, else
+`~/.config/opencode`. It edits no config file. A plain `ns-bridge install` adds OpenCode only when
+that directory already exists. The link must stay valid: moving or removing the CLI breaks it until
+you run `install opencode` again. `uninstall opencode` removes the link and nothing else.
+
+The plugin registers `kiro`, `devin`, `grok`, `arnict`, and `qoder` for the vendors that have a
+catalog (`ns-bridge models refresh` writes them). Each provider talks to a loopback server that runs
+inside the OpenCode server process on a random port, with a random token kept in memory. Nothing
+runs in the background after OpenCode exits. Reasoning effort is a variant:
+`provider/model#low|medium|high|xhigh|max` (Grok has no `max`). Model windows follow ns-bridge's
+per-model policy, so OpenCode compacts where the other hosts do.
+
+`ns-bridge providers disable opencode grok` switches a vendor off. The plugin re-reads its catalogs
+and `~/.ns-bridge/providers.json` every 30 seconds. A provider id that `opencode.json` also defines,
+such as `kiro`, is reported at install time.
+
+Usage records carry `host=opencode`. OpenCode shows no update notice; run `ns-bridge update-check`.
 
 ## ZCode
 

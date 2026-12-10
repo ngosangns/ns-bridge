@@ -1,4 +1,13 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readlinkSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -11,6 +20,8 @@ import {
   type HostPaths,
   hostBundleDir,
   isPiBundleSource,
+  opencodeConfigDir,
+  opencodePluginLink,
   parseHosts,
   piSettingsPath,
   planHostCommands,
@@ -23,9 +34,11 @@ function tree() {
   const paths: HostPaths = { cliRoot: root, home, env: {} };
   const pi = hostBundleDir(paths, "pi");
   const omp = hostBundleDir(paths, "omp");
+  const opencode = hostBundleDir(paths, "opencode");
   for (const dir of [
     pi,
     omp,
+    opencode,
     ...PROVIDERS.map((provider) => dshBundleDir(paths, provider)),
     dshUpdateBundleDir(paths),
   ]) {
@@ -33,7 +46,7 @@ function tree() {
     writeFileSync(join(dir, "package.json"), "{}");
     writeFileSync(join(dir, "dist", "index.js"), "");
   }
-  return { root, home, paths, pi, omp };
+  return { root, home, paths, pi, omp, opencode };
 }
 
 /** The `link:` specs a DSH profile gets: five providers, then the update banner. */
@@ -60,7 +73,23 @@ describe("parseHosts", () => {
     expect(parseHosts(undefined)).toEqual(["pi", "omp", "dsh"]);
     expect(parseHosts("all")).toEqual(["pi", "omp", "dsh"]);
     expect(parseHosts("dsh")).toEqual(["dsh"]);
-    expect(parseHosts("nope")).toEqual({ error: "unknown host nope (expected pi, omp, dsh, or all)" });
+    expect(parseHosts("opencode")).toEqual(["opencode"]);
+    expect(parseHosts("nope")).toEqual({ error: "unknown host nope (expected pi, omp, dsh, opencode, or all)" });
+  });
+
+  it("adds OpenCode to a default sweep only when its config directory exists", () => {
+    const { paths, home } = tree();
+    expect(parseHosts(undefined, paths)).toEqual(["pi", "omp", "dsh"]);
+    mkdirSync(join(home, ".config", "opencode"), { recursive: true });
+    expect(parseHosts(undefined, paths)).toEqual(["pi", "omp", "dsh", "opencode"]);
+    expect(parseHosts("all", paths)).toEqual(["pi", "omp", "dsh", "opencode"]);
+  });
+
+  it("finds the config directory from OPENCODE_CONFIG_DIR, then XDG_CONFIG_HOME, then ~/.config", () => {
+    const { paths } = tree();
+    expect(opencodeConfigDir(paths)).toBe(join(paths.home, ".config", "opencode"));
+    expect(opencodeConfigDir({ ...paths, env: { XDG_CONFIG_HOME: "/x" } })).toBe(join("/x", "opencode"));
+    expect(opencodeConfigDir({ ...paths, env: { XDG_CONFIG_HOME: "/x", OPENCODE_CONFIG_DIR: "/o" } })).toBe("/o");
   });
 });
 
@@ -331,5 +360,80 @@ describe("isPiBundleSource", () => {
     expect(isPiBundleSource("npm:@ngosangns/ns-pi-provider", base)).toBe(false);
     expect(isPiBundleSource("git:github.com/x/y", base)).toBe(false);
     expect(isPiBundleSource("/opt/cli/dist/hosts/pi-other", base)).toBe(false);
+  });
+});
+
+describe("opencode host", () => {
+  function run(action: "install" | "update" | "uninstall", paths: HostPaths) {
+    const plan = planHostCommands(action, ["opencode"], undefined, paths);
+    expect(plan.error).toBeUndefined();
+    const results = plan.steps.map((step) => step.apply?.());
+    return { plan, results };
+  }
+
+  it("links the bundle into plugins/, and a second install changes nothing", () => {
+    const { paths, opencode } = tree();
+    const link = opencodePluginLink(paths);
+    const first = run("install", paths);
+    expect(lstatSync(link).isSymbolicLink()).toBe(true);
+    expect(readlinkSync(link)).toBe(opencode);
+    expect(first.results[0]).toMatch(/linked to/);
+    expect(first.plan.notes[0]).toContain("opencode service restart");
+    expect(run("update", paths).results[0]).toBe(`${link}: already linked`);
+  });
+
+  it("re-points a link left by an older ns-bridge copy", () => {
+    const { paths, opencode, root } = tree();
+    const old = join(root, "old", "dist", "hosts", "opencode");
+    mkdirSync(old, { recursive: true });
+    const link = opencodePluginLink(paths);
+    mkdirSync(join(link, ".."), { recursive: true });
+    symlinkSync(old, link, "dir");
+    expect(run("install", paths).results[0]).toMatch(/relinked/);
+    expect(readlinkSync(link)).toBe(opencode);
+  });
+
+  it("refuses to replace a plugin of the same name that is not an ns-bridge link", () => {
+    const { paths, root } = tree();
+    const link = opencodePluginLink(paths);
+    const foreign = join(root, "foreign-plugin");
+    mkdirSync(foreign, { recursive: true });
+    mkdirSync(join(link, ".."), { recursive: true });
+    symlinkSync(foreign, link, "dir");
+    const { results } = run("install", paths);
+    expect(results[0]).toEqual({ error: expect.stringContaining("not an ns-bridge link") });
+    expect(readlinkSync(link)).toBe(foreign);
+    // Uninstall leaves it too.
+    expect(run("uninstall", paths).results[0]).toMatch(/left alone/);
+    expect(existsSync(link)).toBe(true);
+  });
+
+  it("uninstall removes only its own link and tolerates none", () => {
+    const { paths } = tree();
+    expect(run("uninstall", paths).results[0]).toMatch(/not linked/);
+    run("install", paths);
+    expect(run("uninstall", paths).results[0]).toMatch(/removed/);
+    expect(existsSync(opencodePluginLink(paths))).toBe(false);
+  });
+
+  it("refuses an install when the bundle is missing, but lets uninstall run", () => {
+    const { paths, opencode } = tree();
+    writeFileSync(join(opencode, "dist", "index.js"), "");
+    const missing: HostPaths = { ...paths, cliRoot: join(paths.cliRoot, "gone") };
+    expect(planHostCommands("install", ["opencode"], undefined, missing).error).toMatch(/host bundles are missing/);
+    expect(planHostCommands("uninstall", ["opencode"], undefined, missing).error).toBeUndefined();
+  });
+
+  it("names the ns-bridge providers an existing opencode.json already defines, without editing it", () => {
+    const { paths } = tree();
+    const dir = opencodeConfigDir(paths);
+    mkdirSync(dir, { recursive: true });
+    const config = JSON.stringify({ provider: { kiro: {}, other: {} }, providers: { grok: {} } });
+    writeFileSync(join(dir, "opencode.json"), config);
+    const note = planHostCommands("install", ["opencode"], undefined, paths).notes.find((line) =>
+      line.includes("also defines"),
+    );
+    expect(note).toContain("kiro, grok");
+    expect(readFileSync(join(dir, "opencode.json"), "utf8")).toBe(config);
   });
 });

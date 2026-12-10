@@ -232,3 +232,15 @@ function age(fetchedAt: number, now: number): string {
   if (hours < 48) return `${hours}h ago`;
   return `${Math.round(hours / 24)}d ago`;
 }
+
+/** Every model a report lists, once per id: Kiro lists the same model per region and profile. */
+export function catalogEntries(report: CatalogReport): CatalogEntry[] {
+  const seen = new Set<string>();
+  const out: CatalogEntry[] = [];
+  for (const entry of report.groups.flatMap((group) => group.entries)) {
+    if (seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    out.push(entry);
+  }
+  return out;
+}

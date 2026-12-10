@@ -25,7 +25,6 @@ export {
   ARNICT_PROVIDER_ID,
   adaptProviderConfig,
   mapModelsForOmp,
-  ompWindowForThreshold,
   toFetchDynamicModels,
   toOmpApiKey,
   toPiContext,

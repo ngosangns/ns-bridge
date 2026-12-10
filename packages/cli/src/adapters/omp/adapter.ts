@@ -23,6 +23,7 @@
 
 import type { BridgeEffort } from "../../bridge/index.js";
 import { toOmpThinking } from "../../bridge/pi/index.js";
+import { windowForThreshold } from "../../compaction-policy.js";
 
 import { kiroUsageProvider } from "./kiro-usage.js";
 import { qoderUsageProvider } from "./qoder-usage.js";
@@ -91,23 +92,6 @@ export function toOmpApiKey(value: unknown, env: NodeJS.ProcessEnv = process.env
   return value.replaceAll("$$", "$");
 }
 
-/**
- * The smallest window whose OMP default compaction threshold reaches
- * `threshold`.
- *
- * Mirrors OMP's default compaction rule (oh-my-pi `pi-agent-core`
- * `compaction.ts`, `effectiveReserveTokens` / `resolveThresholdTokens`): OMP
- * holds back `max(floor(0.15·W), 16384)` of a window `W` and compacts at the
- * remainder.
- */
-export function ompWindowForThreshold(threshold: number): number {
-  const reaches = (window: number) => window - Math.max(Math.floor(window * 0.15), 16_384) >= threshold;
-  let window = Math.max(Math.ceil(threshold / 0.85), threshold);
-  while (!reaches(window)) window += 1;
-  while (window > 1 && reaches(window - 1)) window -= 1;
-  return window;
-}
-
 export const ARNICT_PROVIDER_ID = "arnict";
 
 /** Providers whose Pi model rows need OMP's compaction window and effort shape. */
@@ -138,7 +122,7 @@ export function mapModelsForOmp(models: readonly unknown[], provider: string): u
     const compaction = row.compaction as { thresholdTokens?: number } | undefined;
     const threshold = compaction?.thresholdTokens ?? row.contextWindow - 16_384;
     const native = (row.maxContextWindow as number | undefined) ?? row.contextWindow;
-    const next: AnyRecord = { ...row, contextWindow: Math.min(ompWindowForThreshold(threshold), native) };
+    const next: AnyRecord = { ...row, contextWindow: Math.min(windowForThreshold(threshold), native) };
     if (provider === "qoder") {
       delete next.thinkingLevelMap;
       const thinking = toOmpThinking(row.efforts as BridgeEffort[] | undefined);

@@ -112,6 +112,23 @@ const hosts = [
     },
   },
   {
+    kind: "opencode",
+    entry: "src/host-entry/opencode.ts",
+    dir: "dist/hosts/opencode",
+    // OpenCode serves @opencode/plugin to its plugins in-process.
+    external: ["@opencode/plugin"],
+    manifest: {
+      name: "ns-opencode-provider",
+      version: pkg.version,
+      private: true,
+      type: "module",
+      main: "./dist/index.js",
+      exports: { ".": { default: "./dist/index.js" }, "./package.json": "./package.json" },
+      peerDependencies: pkg.hostPeers.opencode.peerDependencies,
+      license: "MIT",
+    },
+  },
+  {
     kind: "dsh-update",
     entry: "src/host-entry/dsh-update.ts",
     dir: "dist/hosts/dsh/update",
@@ -242,6 +259,10 @@ for (const host of hosts) {
       `runtime bare requires left in the ${host.kind}${host.vendor ? `/${host.vendor}` : ""} bundle`,
       bareRequires,
     );
+  }
+  if (host.kind === "opencode") {
+    if (!(output.exports ?? []).includes("default")) fail("the OpenCode bundle does not export a default plugin");
+    if (!text.includes('"ns-bridge"')) fail("the OpenCode bundle does not define the ns-bridge plugin id");
   }
   if (host.kind === "dsh-update") {
     if (!(output.exports ?? []).includes("default")) fail("the DSH update bundle does not export a default service");

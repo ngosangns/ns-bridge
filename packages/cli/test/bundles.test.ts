@@ -19,12 +19,13 @@ import { PROVIDERS } from "../src/selection.js";
 const cliRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const hostsRoot = join(cliRoot, "dist", "hosts");
 const UPDATE_DIR = join("dsh", "update");
-const HOST_DIRS = ["pi", "omp", ...PROVIDERS.map((provider) => join("dsh", provider)), UPDATE_DIR];
+const HOST_DIRS = ["pi", "omp", "opencode", ...PROVIDERS.map((provider) => join("dsh", provider)), UPDATE_DIR];
 
 const SAFE_COMMON = [/^@smithy\//, /^js-tiktoken(\/.*)?$/];
 const ALLOWED: Record<string, RegExp[]> = {
   pi: [/^@earendil-works\//, ...SAFE_COMMON],
   omp: [/^@oh-my-pi\//, ...SAFE_COMMON],
+  opencode: [/^@opencode\/plugin$/, ...SAFE_COMMON],
   dsh: [/^@deepseek-ai\/(cordis|dsh-attachment|dsh-credentials|dsh-llm|dsh-typert-protocol)(\/.*)?$/, ...SAFE_COMMON],
 };
 
@@ -77,6 +78,32 @@ const STUB = `const make = () => new Proxy(function () {}, {
 function stubSource(names: Iterable<string>): string {
   return `${STUB}${[...names].map((name) => `export const ${name} = make();`).join("\n")}\nexport default make();\n`;
 }
+
+/**
+ * `Plugin.define` must hand its definition back, which the Proxy stub cannot do,
+ * so OpenCode's SDK gets a small real one. The branded ids are plain strings.
+ */
+const OPENCODE_SDK_STUB = `
+export const Plugin = { define: (definition) => definition };
+export const Provider = {
+  ID: { make: (value) => value },
+  Info: { empty: (id) => ({ id, name: id, activation: "auto", package: "" }) },
+};
+export const Model = {
+  ID: { make: (value) => value },
+  Info: {
+    default: (providerID, id) => ({
+      id,
+      modelID: id,
+      providerID,
+      name: id,
+      capabilities: { tools: true, input: ["text", "image"], output: ["text"] },
+      variants: [],
+      limit: { context: 200000, output: 32000 },
+    }),
+  },
+};
+`;
 
 /** Writes a stub for every external import, keyed by package so subpaths work. */
 function writeStubs(imports: Map<string, Set<string>>): void {
@@ -138,6 +165,7 @@ beforeAll(async () => {
     }
   }
   writeStubs(imports);
+  writeFileSync(join(sandbox, "node_modules", "@opencode", "plugin", "index.js"), OPENCODE_SDK_STUB);
   for (const dir of HOST_DIRS) {
     const manifest = manifestOf(dir) as { name: string };
     const target = join(sandbox, "node_modules", manifest.name);
@@ -195,6 +223,20 @@ afterAll(() => {
 });
 
 describe("generated manifests", () => {
+  it("labels the OpenCode bundle as a plugin package with the SDK as its peer", () => {
+    const cli = JSON.parse(readFileSync(join(cliRoot, "package.json"), "utf8")) as { version: string };
+    const manifest = manifestOf("opencode") as {
+      name: string;
+      version: string;
+      exports: Record<string, unknown>;
+      peerDependencies: Record<string, string>;
+    };
+    expect(manifest.name).toBe("ns-opencode-provider");
+    expect(manifest.version).toBe(cli.version);
+    expect(manifest.exports["."]).toEqual({ default: "./dist/index.js" });
+    expect(Object.keys(manifest.peerDependencies)).toEqual(["@opencode/plugin"]);
+  });
+
   it("labels the Pi and OMP bundles the way their hosts discover extensions", () => {
     const cli = JSON.parse(readFileSync(join(cliRoot, "package.json"), "utf8")) as { version: string };
     const pi = manifestOf("pi") as { name: string; version: string; pi: { extensions: string[] } };
@@ -299,6 +341,54 @@ describe("OMP bundle", () => {
     expect(model?.contextWindow as number).toBeLessThanOrEqual(
       (model?.maxContextWindow as number | undefined) ?? Number.POSITIVE_INFINITY,
     );
+  });
+});
+
+describe("OpenCode bundle", () => {
+  it("defines the ns-bridge plugin and registers a provider per catalog, then closes its server", async () => {
+    const plugin = load("opencode").default as {
+      id: string;
+      setup(ctx: unknown): Promise<() => Promise<void>>;
+    };
+    expect(plugin.id).toBe("ns-bridge");
+
+    const added: Array<{
+      info: { id: string; settings: { baseURL: string; apiKey: string } };
+      models: Array<{ id: string; limit: { context: number }; variants: Array<{ id: string }> }>;
+    }> = [];
+    const cleanup = await plugin.setup({
+      provider: {
+        transform: async (callback: (editor: { add(input: (typeof added)[number]): void }) => void) =>
+          callback({ add: (input) => added.push(input) }),
+        reload: async () => {},
+      },
+    });
+    try {
+      // The fixture catalog holds only Qoder's list.
+      expect(added.map((entry) => entry.info.id)).toEqual(["qoder"]);
+      const qoder = added[0];
+      expect(qoder?.models[0]?.id).toBe("qoder-pro");
+      const window = qoder?.models[0]?.limit.context ?? 0;
+      // The catalog's 150K threshold must be what OpenCode's 15% buffer rule reaches.
+      expect(window - Math.max(Math.floor(window * 0.15), 16_384)).toBeGreaterThanOrEqual(150_000);
+      expect(window).toBeLessThan(200_000);
+      expect(qoder?.models[0]?.variants.map((variant) => variant.id)).toEqual([
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+      ]);
+
+      const base = (qoder?.info.settings.baseURL ?? "").replace(/\/qoder\/v1$/, "");
+      const models = await fetch(`${base}/qoder/v1/models`, {
+        headers: { "x-api-key": qoder?.info.settings.apiKey ?? "" },
+      });
+      expect(models.status).toBe(200);
+      expect(((await models.json()) as { data: Array<{ id: string }> }).data[0]?.id).toBe("qoder-pro");
+    } finally {
+      await cleanup();
+    }
   });
 });
 

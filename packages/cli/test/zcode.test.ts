@@ -16,6 +16,14 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CatalogGroup, CatalogPaths, CatalogReport, Vendor } from "../src/catalog.js";
 import { type Runner, run } from "../src/cli.js";
+import {
+  ARNICT_GLM_STANDARD_CONTEXT_WINDOW,
+  arnictGlm53Id,
+  DEFAULT_REASONING_LEVEL,
+  derivedThresholdTokens,
+  reasoningLevels,
+  supportsImage,
+} from "../src/compaction-policy.js";
 import { compactionBudget } from "../src/util/index.js";
 import {
   arnictModelSpec,
@@ -30,22 +38,16 @@ import {
   kiroStandardContextWindow,
 } from "../src/vendors/kiro/index.js";
 import {
-  ARNICT_GLM_STANDARD_CONTEXT_WINDOW,
   applyZcodeProviders,
-  arnictGlm53Id,
   backupProviderConfig,
-  derivedThresholdTokens,
   launchAgentPlist,
   parseDefaultModel,
   parseVendorList,
   planZcodeProviders,
   resolveServeProgram,
-  supportsImage,
-  ZCODE_DEFAULT_REASONING_LEVEL,
   ZCODE_LAUNCH_AGENT_LABEL,
   type ZcodePlan,
   zcodeModelWindow,
-  zcodeReasoningLevels,
 } from "../src/zcode.js";
 
 function capture() {
@@ -339,7 +341,7 @@ describe("zcodeModelWindow", () => {
 // math"). These tests fail when the copy drifts from ns-kiro-core. OMP's
 // default reserve — max(floor(0.15·W), 16384) of a window W — is restated here
 // because ns-omp-provider is not a cli dependency; it mirrors the OMP
-// adapter's `ompWindowForThreshold`.
+// `windowForThreshold` in compaction-policy.ts.
 
 describe("kiro compaction policy drift", () => {
   const OMP_RESERVE_FLOOR = 16384;
@@ -592,17 +594,17 @@ describe("planZcodeProviders", () => {
   });
 });
 
-describe("zcodeReasoningLevels", () => {
+describe("reasoningLevels", () => {
   it("publishes grok without max and the full ladder for the other vendors", () => {
-    expect(zcodeReasoningLevels("grok")).toEqual(["low", "medium", "high", "xhigh"]);
+    expect(reasoningLevels("grok")).toEqual(["low", "medium", "high", "xhigh"]);
     for (const vendor of ["kiro", "devin", "arnict"] as const) {
-      expect(zcodeReasoningLevels(vendor)).toEqual(["low", "medium", "high", "xhigh", "max"]);
+      expect(reasoningLevels(vendor)).toEqual(["low", "medium", "high", "xhigh", "max"]);
     }
   });
 
   it("keeps the --default level valid for every vendor", () => {
     for (const vendor of ["kiro", "devin", "grok", "arnict"] as const) {
-      expect(zcodeReasoningLevels(vendor)).toContain(ZCODE_DEFAULT_REASONING_LEVEL);
+      expect(reasoningLevels(vendor)).toContain(DEFAULT_REASONING_LEVEL);
     }
   });
 });

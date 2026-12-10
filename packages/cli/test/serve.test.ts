@@ -32,11 +32,12 @@ function capture() {
   };
 }
 
-const noopBackends: Record<"kiro" | "devin" | "grok" | "arnict", AnthropicBackend> = {
+const noopBackends: Record<"kiro" | "devin" | "grok" | "arnict" | "qoder", AnthropicBackend> = {
   kiro: { listModels: () => [], stream: () => (async function* () {})() },
   devin: { listModels: () => [], stream: () => (async function* () {})() },
   grok: { listModels: () => [], stream: () => (async function* () {})() },
   arnict: { listModels: () => [], stream: () => (async function* () {})() },
+  qoder: { listModels: () => [], stream: () => (async function* () {})() },
 };
 
 function fakeBundle(overrides: Partial<ServeBundle> = {}): ServeBundle {
@@ -116,7 +117,7 @@ describe("runServe", () => {
     expect(await run).toBe(0);
     expect(setUsageHost).toHaveBeenCalledWith("zcode");
     expect(io.stdout[0]).toMatch(
-      /^ns-bridge serve listening on http:\/\/127\.0\.0\.1:\d+ \(kiro, devin, grok, arnict\)$/,
+      /^ns-bridge serve listening on http:\/\/127\.0\.0\.1:\d+ \(kiro, devin, grok, arnict, qoder\)$/,
     );
   });
 
@@ -233,13 +234,41 @@ describe("bundled backends", () => {
     );
     vi.stubEnv("NS_ARNICT_CATALOG_CACHE_DIR", dir);
     try {
-      const { createBundledBackends } = await import("../src/serve-entry.js");
+      const { createBundledBackends } = await import("../src/adapters/local/backends.js");
       expect(createBundledBackends().arnict.listModels()).toEqual([
         { id: "zai/glm-5.3-flash-uncensored", name: "GLM 5.3 Flash Abliterated" },
         { id: "zai/glm-5.3-uncensored", name: "GLM 5.3 Abliterated" },
       ]);
     } finally {
       vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe("bundled qoder backend", () => {
+  it("lists the catalog the refresh wrote and maps a missing login to 401", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ns-bridge-qoder-serve-"));
+    writeFileSync(
+      join(dir, "qoder.models.json"),
+      JSON.stringify({
+        version: "1",
+        fetchedAt: 1,
+        models: [
+          { id: "auto", name: "Auto", reasoning: true, input: ["text"], contextWindow: 200_000, maxTokens: 16_384 },
+        ],
+      }),
+    );
+    vi.stubEnv("NS_QODER_CATALOG_CACHE_DIR", dir);
+    try {
+      const { createBundledBackends } = await import("../src/adapters/local/backends.js");
+      const { QoderAuthError } = await import("../src/vendors/qoder/index.js");
+      const qoder = createBundledBackends().qoder;
+      expect(qoder.listModels()).toEqual([{ id: "auto", name: "Auto" }]);
+      expect(qoder.errorStatus?.(new QoderAuthError())).toBe(401);
+      expect(qoder.errorStatus?.(new Error("boom"))).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

@@ -76,19 +76,19 @@ export interface RunOptions {
   desktopRunning?: () => boolean;
 }
 
-const HELP = `ns-bridge — install ns-bridge providers into Pi, OMP, and DSH from prebuilt local bundles.
+const HELP = `ns-bridge — install ns-bridge providers into Pi, OMP, DSH, and OpenCode from prebuilt local bundles.
 
 Mutating commands apply by default. Pass --dry-run to preview them without
 spawning.
 
 Usage:
-  ns-bridge install [pi|omp|dsh|all] [--dry-run] [--profile <name>]
+  ns-bridge install [pi|omp|dsh|opencode|all] [--dry-run] [--profile <name>]
   ns-bridge update [--dry-run]
   ns-bridge update-check [notify|auto|off]
-  ns-bridge update <pi|omp|dsh|all> [--dry-run] [--profile <name>]
-  ns-bridge uninstall [pi|omp|dsh|all] [--dry-run] [--profile <name>]
-  ns-bridge providers status [pi|omp|dsh|all] [kiro|devin|grok|arnict|qoder] [--profile <name>]
-  ns-bridge providers enable|disable <pi|omp|dsh> <kiro|devin|grok|arnict|qoder> [--dry-run] [--profile <name>]
+  ns-bridge update <pi|omp|dsh|opencode|all> [--dry-run] [--profile <name>]
+  ns-bridge uninstall [pi|omp|dsh|opencode|all] [--dry-run] [--profile <name>]
+  ns-bridge providers status [pi|omp|dsh|opencode|all] [kiro|devin|grok|arnict|qoder] [--profile <name>]
+  ns-bridge providers enable|disable <pi|omp|dsh|opencode> <kiro|devin|grok|arnict|qoder> [--dry-run] [--profile <name>]
   ns-bridge plugin install <bundle-path> [pi|omp|dsh|all] [--dry-run] [--profile <name>]
   ns-bridge usage [--vendor <kiro|devin|grok|arnict|qoder>] [--day YYYY-MM-DD] [--days <n>] [--json]
   ns-bridge usage --session <id> [--vendor <name>] [--json]
@@ -123,10 +123,15 @@ Hosts:
   dsh  scans every profile under ~/.dsh/profiles (directories with a
        package.json) and installs into each; --profile <name> targets one.
        then keeps one insert per provider in the profile's cordis.patch.yml
+  opencode  links <ns-bridge>/dist/hosts/opencode into OpenCode's plugins/ folder
+       (OPENCODE_CONFIG_DIR, else ~/.config/opencode); OpenCode V2 only. Run
+       "opencode service restart" afterwards. Plain "install" adds it only when
+       that config directory exists.
 
 providers enable/disable writes the host's own switch:
   pi        ~/.ns-bridge/providers.json (the extension reads it at launch)
   omp       the same file, kiro, arnict, and qoder; devin and grok are OMP's own, so they are not offered
+  opencode  the same file as pi; all five providers are offered. The plugin re-reads it within 30 s
   dsh       a "- id: llm-<vendor>" entry with "disabled: true" in the profile's cordis.patch.yml
 
 DSH without --profile applies to every profile. The Electron-owned "desktop"
@@ -376,6 +381,10 @@ export async function run(argv: readonly string[], options: RunOptions = {}): Pr
       err(parsed2.error);
       return 1;
     }
+    if (hostArg === "opencode") {
+      err("plugin install does not support opencode; OpenCode loads ns-bridge from `ns-bridge install opencode`");
+      return 1;
+    }
     const host = hostArg === "all" ? "all" : parsed2[0];
     const result = await runPluginInstall({
       bundlePath,
@@ -546,12 +555,13 @@ async function runHost(
   err: (line: string) => void,
   options: RunOptions,
 ): Promise<number> {
-  const hosts = parseHosts(target);
+  const hostPaths = options.hostPaths ?? defaultHostPaths();
+  const hosts = parseHosts(target, hostPaths);
   if ("error" in hosts) {
     err(hosts.error);
     return 1;
   }
-  const plan = planHostCommands(action, hosts, parsed.profile, options.hostPaths ?? defaultHostPaths(), () =>
+  const plan = planHostCommands(action, hosts, parsed.profile, hostPaths, () =>
     options.desktopRunning ? options.desktopRunning() : dshDesktopRunning(),
   );
   if (plan.error) {

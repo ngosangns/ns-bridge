@@ -12,7 +12,7 @@ This repository was assembled from `ns-kiro-provider` (renamed to this one), `ns
 | Layer | Folder (`packages/cli/src/…`) | Owns |
 | --- | --- | --- |
 | shared | `util/` | Plumbing every vendor core needs and none owns: retry-header parsing, exponential backoff, abort-aware delay, the atomic JSON cache read/write, and the usage ledger. Dependency-free and host-free |
-| shared | `bridge/` | The neutral vocabulary (`Bridge*` messages, tools, stream events, usage, effort) and one bridge per host family: `bridge/pi` (Pi and OMP), `bridge/dsh` (DeepSeek Harness, including the `createDshLlmAdapter` factory every Harness adapter is built from), and `bridge/anthropic` (the local ZCode server) |
+| shared | `bridge/` | The neutral vocabulary (`Bridge*` messages, tools, stream events, usage, effort) and one bridge per host family: `bridge/pi` (Pi and OMP), `bridge/dsh` (DeepSeek Harness, including the `createDshLlmAdapter` factory every Harness adapter is built from), and `bridge/anthropic` (the Anthropic-Messages server that ZCode and OpenCode reach) |
 | vendor core | `vendors/kiro/` | The Kiro protocol in this process: AWS event-stream, request building, response assembly, the retry ladder, tokenizer, login, local credential stores (kiro-cli, Kiro IDE) and their selection, the model-catalog cache, profile caches, error vocabulary, and host login/model helpers (`host-auth.ts`, `host-model.ts`) |
 | vendor core | `vendors/devin/` | The Devin protocol in this process: Cascade over Connect/protobuf, PKCE login, credentials files, the model catalog cache, usage, error vocabulary, and request/result conversion |
 | vendor core | `vendors/grok/` | The Grok Responses API in this process: request building, SSE parsing, stream assembly, usage, the CLI login session and its refresh, error vocabulary, the model catalog contract, and — under `cli/` — locating the Grok CLI and reading its model list |
@@ -21,11 +21,13 @@ This repository was assembled from `ns-kiro-provider` (renamed to this one), `ns
 | host adapter | `adapters/pi/` | Pi: `kiro`, `devin`, `grok`, `arnict`, and `qoder` over the cores via `bridge/pi`. Grok streams through the Responses API; the CLI is only consulted for its model list |
 | host adapter | `adapters/omp/` | OMP: bundles the Pi adapter's Kiro, Arnict, and Qoder registrations behind an OMP-compat layer; no `devin` or `grok` (OMP has native `devin`, `xai`, `xai-oauth`) |
 | host adapter | `adapters/dsh/<vendor>/` | Harness `LlmAdapter`s over the cores via `bridge/dsh`. Each is a vendor spec plus its error vocabulary; the adapter skeleton is `createDshLlmAdapter` |
-| cli | `*.ts`, `host-entry/` | `ns-bridge`: builds the host extensions into `dist/hosts/**`, registers them with Pi, OMP, and DSH, and refreshes model catalogs outside the host process |
+| host adapter | `adapters/local/` | The five vendor cores as `AnthropicBackend`s (`backends.ts`), shared by `ns-bridge serve` (ZCode) and the OpenCode plugin |
+| host adapter | `adapters/opencode/` | OpenCode V2: `plan.ts` turns catalogs into provider and model data, `server.ts` starts the loopback Anthropic server inside the OpenCode process, `register.ts` registers one provider per ready vendor (OpenCode's `anthropic` package, one `output_config.effort` variant per level) and reloads when a catalog changes |
+| cli | `*.ts`, `host-entry/` | `ns-bridge`: builds the host extensions into `dist/hosts/**`, registers them with Pi, OMP, DSH, and OpenCode, and refreshes model catalogs outside the host process. `compaction-policy.ts` holds where each vendor's models compact and the effort ladders; ZCode, OMP, and OpenCode derive their windows from it |
 
 Tests mirror the source tree under `packages/cli/test/`. One `tsconfig.json` typechecks source and tests together. `vitest.config.ts` at the root splits the suites into projects (`kiro`, `devin`, `qoder`, `pi`, `omp`, `cli`, …) so each keeps its own HOME isolation.
 
-Pi, OMP, and DSH read the catalog files while they run. They do not refresh those files. `ns-bridge models refresh` writes them.
+Pi, OMP, DSH, and OpenCode read the catalog files while they run. They do not refresh those files. `ns-bridge models refresh` writes them.
 
 ### Host extension bundles
 
@@ -36,6 +38,7 @@ and serve entries, then one prebuilt extension per host under `dist/hosts/`:
 | --- | --- | --- |
 | `dist/hosts/pi` | `@ngosangns/ns-pi-provider` | `src/adapters/pi/index.ts`, with `@earendil-works/*` external (Pi serves them in-process) |
 | `dist/hosts/omp` | `ns-omp-provider` | `src/adapters/omp/index.ts`, `@oh-my-pi/*` external, `@earendil-works/*` aliased to `src/adapters/omp/compat` by `scripts/pi-compat-plugin.mjs` |
+| `dist/hosts/opencode` | `ns-opencode-provider` | `src/adapters/opencode/index.ts`, `@opencode/plugin` external (OpenCode serves it in-process); a plugin package, not a `pi`/`omp` extension |
 | `dist/hosts/dsh/<vendor>` | `ns-dsh-llm-<vendor>` | `src/adapters/dsh/<vendor>`; `@deepseek-ai/{cordis,dsh-attachment,dsh-credentials,dsh-llm}` external and `schemastery` bundled |
 
 The generated `package.json` beside each bundle carries the host's discovery
@@ -232,7 +235,7 @@ Every `zai/glm-5.3*` id registers the 400,000-token standard window
 so Pi, DSH, and ZCode compact at 383,616 = 400,000 − 16,384. OMP derives its
 threshold from the window itself (`max(floor(0.15·W), 16384)`), so
 `ns-omp-provider` re-registers the rows at 451,312 — the smallest window whose
-15% rule lands on 383,616 (`ompWindowForThreshold` in
+15% rule lands on 383,616 (`windowForThreshold` in `compaction-policy.ts`, used by
 `packages/cli/src/adapters/omp/adapter.ts`). The native 1,048,576 window Arnict
 serves stays on `maxContextWindow`/`nativeContextWindow` for requests and the
 ledger.

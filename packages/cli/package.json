@@ -90,6 +90,11 @@
           "optional": true
         }
       }
+    },
+    "opencode": {
+      "peerDependencies": {
+        "@opencode/plugin": ">=2.3.0"
+      }
     }
   }
 }
