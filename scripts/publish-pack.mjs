@@ -3,7 +3,8 @@
 // publish a workspace: range or a repository url npm would reject.
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -45,6 +46,30 @@ function npmHas(dep, range) {
   }
 }
 
+/**
+ * Unpacks the tarball and runs the CLI it ships. A `files` rule that drops a
+ * directory the entry imports passes every manifest check and still breaks on
+ * install (0.1.36 and 0.1.37 shipped without dist/util).
+ */
+export function smokeProblems(tarball, manifest) {
+  if (!manifest.bin) return [];
+  const dir = mkdtempSync(join(tmpdir(), "ns-bridge-pack-"));
+  try {
+    execFileSync("tar", ["-xzf", tarball, "-C", dir]);
+    for (const bin of Object.values(manifest.bin)) {
+      try {
+        execFileSync(process.execPath, [join(dir, "package", bin), "help"], { stdio: "pipe" });
+      } catch (error) {
+        const detail = String(error.stderr || error.message).split("\n").find((line) => line.includes("Error")) || "";
+        return [`${tarball}: \`${bin} help\` fails from the packed tarball. ${detail.trim()}`];
+      }
+    }
+    return [];
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 function main() {
   const plan = JSON.parse(
     execFileSync(process.execPath, ["scripts/release-plan.mjs", "--json"], { cwd: root, encoding: "utf8" }),
@@ -74,7 +99,10 @@ function main() {
     const manifest = JSON.parse(
       execFileSync("tar", ["-xzOf", join(out, file), "package/package.json"], { encoding: "utf8" }),
     );
-    const problems = manifestProblems(manifest, { file, pending, siblings, npmHas });
+    const problems = [
+      ...manifestProblems(manifest, { file, pending, siblings, npmHas }),
+      ...smokeProblems(join(out, file), manifest),
+    ];
     for (const problem of problems) console.error(problem);
     if (problems.length === 0) console.log(`${file}: ok`);
     failures += problems.length;
