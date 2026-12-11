@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findJsonEnd } from "../../../src/vendors/kiro/bracket-tool-parser.js";
 import { resetCacheEstimatorForTests } from "../../../src/vendors/kiro/cache-estimator.js";
-import { KiroApiError } from "../../../src/vendors/kiro/errors.js";
+import { KiroApiError, KiroTransportError } from "../../../src/vendors/kiro/errors.js";
 import type { KiroModel } from "../../../src/vendors/kiro/models.js";
 import { capacityRetryConfig } from "../../../src/vendors/kiro/retry.js";
 import { type KiroStreamRequest, resetProfileArnCache, streamKiro } from "../../../src/vendors/kiro/stream.js";
@@ -1473,10 +1473,44 @@ describe("streamKiro — empty input, network failure, and abort", () => {
     expect(userInputMessage(fetchMock).content).toBe(EMPTY_CONTENT_PLACEHOLDER);
   });
 
-  it("does not retry a network failure", async () => {
-    const fetchMock = vi.fn().mockRejectedValue(new TypeError("fetch failed"));
+  it("retries a network failure and succeeds when the next attempt connects", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(Object.assign(new TypeError("fetch failed"), { cause: new Error("other side closed") }))
+      .mockResolvedValueOnce(makeOkResponse(TEXT_ONLY));
     vi.stubGlobal("fetch", fetchMock);
-    await expect(collect(streamKiro(makeRequest()))).rejects.toThrow(/fetch failed/);
+    const done = collect(streamKiro(makeRequest()));
+    await vi.advanceTimersByTimeAsync(10_000);
+    await done;
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports the cause after the network retry budget is spent", async () => {
+    vi.useFakeTimers();
+    const cause = Object.assign(new Error("other side closed"), { code: "UND_ERR_SOCKET" });
+    const fetchMock = vi.fn().mockRejectedValue(Object.assign(new TypeError("fetch failed"), { cause }));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = collect(streamKiro(makeRequest()));
+    const assertion = expect(result).rejects.toSatisfy(
+      (error: unknown) =>
+        error instanceof KiroTransportError &&
+        /after 4 attempts: fetch failed: other side closed \(UND_ERR_SOCKET\)/.test(error.message) &&
+        error.cause !== undefined,
+    );
+    await vi.advanceTimersByTimeAsync(60_000);
+    await assertion;
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not retry a network failure caused by the caller's abort", async () => {
+    const controller = new AbortController();
+    const fetchMock = vi.fn().mockImplementation(async () => {
+      controller.abort(new Error("stop now"));
+      throw new TypeError("fetch failed");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(collect(streamKiro(makeRequest({ signal: controller.signal })))).rejects.toThrow(/fetch failed/);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

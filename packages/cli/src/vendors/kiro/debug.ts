@@ -49,6 +49,22 @@ export function redactSensitiveText(value: string): string {
     .replace(PROFILE_ARN_PATTERN, "<redacted-profile-arn>");
 }
 
+/**
+ * Render a caught value with its `cause` chain, redacted. undici reports every
+ * transport failure as `TypeError: fetch failed` and keeps the real reason
+ * (`other side closed`, `ECONNRESET`, ...) in `cause`.
+ */
+export function describeErrorChain(error: unknown): string {
+  const messages: string[] = [];
+  for (let current = error, depth = 0; current instanceof Error && depth < 4; current = current.cause, depth++) {
+    const code = (current as { code?: unknown }).code;
+    const text =
+      typeof code === "string" && !current.message.includes(code) ? `${current.message} (${code})` : current.message;
+    if (text && !messages.includes(text)) messages.push(text);
+  }
+  return redactSensitiveText(messages.length > 0 ? messages.join(": ") : String(error));
+}
+
 /** Return a safe message for an unknown caught value. */
 export function formatSafeError(error: unknown): string {
   return redactSensitiveText(error instanceof Error ? error.message : String(error));

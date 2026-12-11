@@ -3,7 +3,7 @@
 import { LlmError } from "@deepseek-ai/dsh-llm";
 import { describe, expect, it } from "vitest";
 import { toLlmError } from "../../../../src/adapters/dsh/kiro/errors.js";
-import { KiroApiError } from "../../../../src/vendors/kiro/index.js";
+import { KiroApiError, KiroTransportError } from "../../../../src/vendors/kiro/index.js";
 
 describe("toLlmError", () => {
   it("passes an LlmError through untouched", () => {
@@ -25,6 +25,20 @@ describe("toLlmError", () => {
     [new KiroApiError("Kiro API error: 500 Internal Server Error", 500), "UNKNOWN"],
   ])("classifies a typed core failure (%#)", (error, code) => {
     expect(toLlmError(error).code).toBe(code);
+  });
+
+  it("routes an exhausted network retry as a retryable TRANSPORT failure", () => {
+    const failure = toLlmError(
+      new KiroTransportError("Kiro API error: network request failed", 4, { cause: new Error("x") }),
+    );
+    expect(failure.code).toBe("TRANSPORT");
+  });
+
+  it("routes a bare undici `fetch failed` as TRANSPORT and keeps the cause text", () => {
+    const error = Object.assign(new TypeError("fetch failed"), { cause: new Error("other side closed") });
+    const failure = toLlmError(error);
+    expect(failure.code).toBe("TRANSPORT");
+    expect(failure.message).toContain("other side closed");
   });
 
   it("carries the core's status onto the Harness failure", () => {

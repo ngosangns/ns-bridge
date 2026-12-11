@@ -2,10 +2,12 @@
 
 import { LlmError } from "@deepseek-ai/dsh-llm";
 import {
+  describeErrorChain,
   isCapacityError,
   isNonRetryableBodyError,
   KIRO_REASON_CODES,
   KiroApiError,
+  KiroTransportError,
 } from "../../../vendors/kiro/index.js";
 
 /**
@@ -27,6 +29,7 @@ export function toLlmError(error: unknown): LlmError {
   const message = cause?.message ?? String(error);
 
   if (cause?.name === "AbortError") return new LlmError(message, "ABORTED", { cause });
+  if (error instanceof KiroTransportError) return new LlmError(message, "TRANSPORT", { cause });
 
   const status = error instanceof KiroApiError ? error.status : undefined;
   const reasonCode = error instanceof KiroApiError ? error.reasonCode : undefined;
@@ -52,5 +55,10 @@ export function toLlmError(error: unknown): LlmError {
     return new LlmError(message, "AUTH", options);
   }
   if (status === 504 || message.includes("timeout")) return new LlmError(message, "TIMEOUT", options);
+  // undici's bare wrapper for a request that got no response. The core
+  // retries and wraps it as KiroTransportError; this catches paths that bypass it.
+  if (cause instanceof TypeError && message === "fetch failed") {
+    return new LlmError(describeErrorChain(cause), "TRANSPORT", options);
+  }
   return new LlmError(message, "UNKNOWN", options);
 }

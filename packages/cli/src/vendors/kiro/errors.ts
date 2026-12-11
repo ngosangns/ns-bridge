@@ -62,6 +62,23 @@ export class KiroApiError extends Error {
 }
 
 /**
+ * The runtime request never produced an HTTP response: connection reset, DNS
+ * failure, TLS failure. `message` carries the redacted `cause` chain because
+ * the wrapper alone says only `fetch failed`. Distinct from `KiroApiError` so
+ * hosts can route it as a transport failure rather than a service verdict.
+ */
+export class KiroTransportError extends Error {
+  constructor(
+    message: string,
+    readonly attempts: number,
+    options: { cause: unknown },
+  ) {
+    super(message, options);
+    this.name = "KiroTransportError";
+  }
+}
+
+/**
  * Pull Kiro's reason code out of an error body.
  *
  * Prefers the parsed JSON `reason` field, which is what Kiro actually sends

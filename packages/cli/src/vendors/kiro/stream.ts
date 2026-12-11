@@ -11,10 +11,10 @@ import {
   resolveRotatedProfileArn,
   rotateRejectedKiroCredential,
 } from "./credential-rotation.js";
-import { debugEnabled, debugLog, redactSensitiveText } from "./debug.js";
+import { debugEnabled, debugLog, describeErrorChain, redactSensitiveText } from "./debug.js";
 import { buildKiroAdditionalModelRequestFields, clampKiroEffort, getKiroEffortConfig } from "./effort.js";
 import { getKiroEndpoints, getKiroRegionFromProfileArn } from "./endpoints.js";
-import { extractKiroReasonCode, KiroApiError, parseRetryAfterMs } from "./errors.js";
+import { extractKiroReasonCode, KiroApiError, KiroTransportError, parseRetryAfterMs } from "./errors.js";
 import { kiroFetch, kiroRuntimeUserAgent } from "./http.js";
 import { type KiroManagementAuth, KiroManagementHttpError, resetKiroProfileArnCache } from "./management.js";
 import { type KiroModel, resolveKiroModel } from "./models.js";
@@ -402,6 +402,7 @@ async function* streamKiroResponse(request: KiroStreamRequest): AsyncGenerator<K
       });
       const responseHeaderDeadline = createResponseHeaderDeadline(signal, retryConfig.requestHeaderTimeoutMs);
       let responseHeadersTimedOut = false;
+      let transportFailure: { error: unknown } | undefined;
       try {
         response = await kiroFetch(endpoint, {
           method: "POST",
@@ -420,10 +421,27 @@ async function* streamKiroResponse(request: KiroStreamRequest): AsyncGenerator<K
           signal: responseHeaderDeadline.signal,
         });
       } catch (error) {
-        if (!responseHeaderDeadline.didTimeout() || signal?.aborted) throw error;
-        responseHeadersTimedOut = true;
+        if (signal?.aborted) throw error;
+        if (responseHeaderDeadline.didTimeout()) responseHeadersTimedOut = true;
+        else transportFailure = { error };
       } finally {
         responseHeaderDeadline.cleanup();
+      }
+      // No HTTP response at all (reset, DNS, TLS). Nothing reached the service
+      // that a resend could duplicate, so it shares the retry budget.
+      if (transportFailure) {
+        const reason = describeErrorChain(transportFailure.error);
+        debugLog("request.transportError", { attempt: retryCount + 1, reason });
+        if (retryCount >= maxRetries) {
+          throw new KiroTransportError(
+            `Kiro API error: network request failed after ${retryCount + 1} attempts: ${reason}`,
+            retryCount + 1,
+            { cause: transportFailure.error },
+          );
+        }
+        retryCount++;
+        await abortableDelay(exponentialBackoff(retryCount - 1, 1000, MAX_RETRY_DELAY), signal);
+        continue requestLoop;
       }
       if (responseHeadersTimedOut) {
         if (retryCount >= maxRetries) {

@@ -30,9 +30,9 @@ export {
 // events it sourced elsewhere — which is what splitting them apart was for.
 export { KiroBlockBuffer } from "./blocks.js";
 export { calculateKiroCost } from "./cost.js";
-export { formatSafeError } from "./debug.js";
+export { describeErrorChain, formatSafeError } from "./debug.js";
 export { getKiroEndpoints, getKiroRegionFromEndpoint, normalizeRegion, resolveApiRegion } from "./endpoints.js";
-export { KiroApiError } from "./errors.js";
+export { KiroApiError, KiroTransportError } from "./errors.js";
 export { parseKiroEvent } from "./event-parser.js";
 export {
   loginKiroFromSession,

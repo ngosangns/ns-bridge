@@ -2,7 +2,7 @@
 // ABOUTME: Resolves profiles and discovers the current per-profile model catalog.
 
 import { createHash } from "node:crypto";
-import { debugLog, redactSensitiveText } from "./debug.js";
+import { debugLog, describeErrorChain, redactSensitiveText } from "./debug.js";
 import { getKiroEndpoints, getKiroRegionFromProfileArn } from "./endpoints.js";
 import { kiroManagementFetch } from "./http.js";
 import { fetchApiKeyGetProfile, isApiKey } from "./oauth.js";
@@ -128,7 +128,7 @@ async function fetchManagement(send: () => Promise<Response>, operation: string,
     try {
       return await send();
     } catch (error) {
-      const reason = describeTransportError(error);
+      const reason = describeErrorChain(error);
       if (attempt >= maxRetries) {
         const attempts = attempt + 1;
         throw new Error(
@@ -141,15 +141,6 @@ async function fetchManagement(send: () => Promise<Response>, operation: string,
       await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
   }
-}
-
-/** `fetch failed: other side closed`: undici hides the real reason in `cause`. */
-function describeTransportError(error: unknown): string {
-  const messages: string[] = [];
-  for (let current = error, depth = 0; current instanceof Error && depth < 3; current = current.cause, depth++) {
-    if (current.message && !messages.includes(current.message)) messages.push(current.message);
-  }
-  return redactSensitiveText(messages.length > 0 ? messages.join(": ") : String(error));
 }
 
 function profileCacheKey(auth: KiroManagementAuth): string {
@@ -303,7 +294,7 @@ export async function resolveKiroProfileArn(auth: KiroManagementAuth, providedAr
         // caller's refresh path (#107) still runs, instead of letting a later
         // region's transport failure replace it (#181).
         if (lastHttpError) {
-          debugLog("profile.resolve", { region, kept403: true, error: describeTransportError(error) });
+          debugLog("profile.resolve", { region, kept403: true, error: describeErrorChain(error) });
           continue;
         }
         throw error;

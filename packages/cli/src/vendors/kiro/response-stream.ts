@@ -3,7 +3,7 @@
 
 import { createRequire } from "node:module";
 import type { Message } from "@smithy/types";
-import { debugEnabled, debugLog } from "./debug.js";
+import { debugEnabled, debugLog, describeErrorChain } from "./debug.js";
 import { type KiroErrorData, type KiroWireEvent, parseKiroEvent, parseKiroExceptionFrame } from "./event-parser.js";
 
 /** Longest gap between two frames before the response is treated as stalled. */
@@ -246,7 +246,7 @@ export function readKiroEventStream(
           if (kiroError) outcome.errorData = kiroError;
           outcome.error =
             e instanceof Error
-              ? e.message
+              ? describeErrorChain(e)
               : (typeof e === "object" && e !== null ? JSON.stringify(e) : String(e)) || "Unknown stream error";
           return;
         }
