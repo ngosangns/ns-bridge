@@ -39,6 +39,7 @@ minimumReleaseAgeExclude:
   - '@earendil-works/pi-tui@1.1.0'
 
 overrides:
+  "vite@^7": "7.3.8"
   "minimatch@^10": "11.0.10"
   "minimatch@11.0.3": "11.0.10"
   "ws@8.21.3": "8.23.0"
