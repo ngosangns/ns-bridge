@@ -39,10 +39,11 @@ minimumReleaseAgeExclude:
   - '@earendil-works/pi-tui@1.1.0'
 
 overrides:
+  "semver@^7": "7.8.6"
   "vite@^7": "7.3.8"
   "minimatch@^10": "11.0.10"
   "minimatch@11.0.3": "11.0.10"
   "ws@8.21.3": "8.23.0"
   "cross-spawn@7.0.6": "7.1.1"
-  "hono@^4": "4.13.18"
+  "hono@^4": "4.13.26"
   "@hono/node-server@^2": "2.1.6"
