@@ -1,6 +1,6 @@
 # @ngosangns/ns-bridge
 
-CLI for the [ns-bridge](https://github.com/ngosangns/ns-bridge) providers. It ships the host extensions prebuilt, registers them with Pi, OMP, and DSH, and writes model catalogs in its own process.
+CLI for the [ns-bridge](https://github.com/ngosangns/ns-bridge) providers. It ships the host extensions prebuilt, registers them with Pi, OMP, DSH, and OpenCode, and writes model catalogs in its own process.
 
 ```bash
 npm install -g @ngosangns/ns-bridge
@@ -12,12 +12,14 @@ ns-bridge help
 Mutating commands apply by default. Pass `--dry-run` to preview them.
 
 ```bash
-ns-bridge install [pi|omp|dsh|all] [--dry-run] [--profile <name>]
+ns-bridge install [pi|omp|dsh|opencode|all] [--dry-run] [--profile <name>]
 ns-bridge update [--dry-run]
-ns-bridge update <pi|omp|dsh|all> [--dry-run] [--profile <name>]
-ns-bridge uninstall [pi|omp|dsh|all] [--dry-run] [--profile <name>]
-ns-bridge providers status [pi|omp|dsh|all] [kiro|devin|grok|arnict|qoder] [--profile <name>]
-ns-bridge providers enable|disable <pi|omp|dsh> <kiro|devin|grok|arnict|qoder> [--dry-run] [--profile <name>]
+ns-bridge update-check [notify|auto|off]
+ns-bridge update <pi|omp|dsh|opencode|all> [--dry-run] [--profile <name>]
+ns-bridge uninstall [pi|omp|dsh|opencode|all] [--dry-run] [--profile <name>]
+ns-bridge providers status [pi|omp|dsh|opencode|all] [kiro|devin|grok|arnict|qoder] [--profile <name>]
+ns-bridge providers enable|disable <pi|omp|dsh|opencode> <kiro|devin|grok|arnict|qoder> [--dry-run] [--profile <name>]
+ns-bridge plugin install <bundle-path> [pi|omp|dsh|all] [--dry-run] [--profile <name>]
 ns-bridge usage [--vendor <kiro|devin|grok|arnict|qoder>] [--day YYYY-MM-DD] [--days <n>] [--json]
 ns-bridge usage --session <id> [--vendor <name>] [--json]
 ns-bridge models list [kiro|devin|grok|arnict|qoder|all]
@@ -34,10 +36,13 @@ ns-bridge zcode setup [--dry-run] [--vendors <list>] [--default <vendor>/<model>
            [--force] [--no-service]
 ns-bridge zcode status
 ns-bridge zcode remove [--dry-run] [--force]
+ns-bridge arnict login [--stdin]
+ns-bridge arnict logout
+ns-bridge arnict status [--json]
 ns-bridge status
 ```
 
-`serve` and `zcode` register the same vendors for the ZCode app through a local Anthropic-Messages server; see the root [README](https://github.com/ngosangns/ns-bridge#zcode).
+`serve` and `zcode` register the same vendors for the ZCode app through a local Anthropic-Messages server; see the root [README](https://github.com/ngosangns/ns-bridge#how-opencode-and-zcode-connect).
 
 ## Host extensions come from this package
 
@@ -48,6 +53,7 @@ registers ships inside it, built at pack time:
 dist/hosts/pi/                    @ngosangns/ns-pi-provider   (kiro, devin, grok, arnict, qoder)
 dist/hosts/omp/                   ns-omp-provider             (kiro, arnict, qoder)
 dist/hosts/dsh/<vendor>/          ns-dsh-llm-<vendor>         (kiro, devin, grok, arnict, qoder)
+dist/hosts/opencode/              OpenCode V2 plugin          (kiro, devin, grok, arnict, qoder)
 ```
 
 `install` registers those directories in place:
@@ -57,10 +63,11 @@ dist/hosts/dsh/<vendor>/          ns-dsh-llm-<vendor>         (kiro, devin, grok
 | pi | `pi uninstall npm:@ngosangns/ns-pi-provider` (tolerated), `pi install <cli>/dist/hosts/pi`, then stale local entries in `~/.pi/agent/settings.json` are pruned |
 | omp | `omp plugin uninstall ns-omp-provider-kiro` (tolerated), `omp plugin install <cli>/dist/hosts/omp` |
 | dsh | `dsh plugin --profile <name> add link:<cli>/dist/hosts/dsh/{kiro,devin,grok,arnict,qoder}`, then the five blocks are ensured in the profile's `cordis.patch.yml` |
+| opencode | links `<cli>/dist/hosts/opencode` into OpenCode's `plugins/` folder (`OPENCODE_CONFIG_DIR`, else `~/.config/opencode`); run `opencode service restart` afterwards |
 
 OMP ships `devin`, `xai`, and `xai-oauth` itself, so only `kiro`, `arnict`, and `qoder` come from this project there (`/login devin`, `/login xai-oauth`). Model ids `devin/…` and `grok/…` in OMP's `config.yml` resolve to OMP's own `devin` and (for Grok) `xai-oauth/…` or `xai/…`.
 
-DSH requires `--profile`. Profile `desktop` is refused: the Electron app owns it. `install` and `update <host>` without `--profile` skip DSH and still handle Pi and OMP.
+Without `--profile`, DSH commands apply to every profile under `~/.dsh/profiles`. The Electron app owns the `desktop` profile: the CLI edits its `package.json` and runs `pnpm`, and skips it while the app runs.
 
 `update <host>` plans the same steps as `install`, so re-running it repairs a
 host after the CLI moved or was reinstalled. `update` with no host updates this
