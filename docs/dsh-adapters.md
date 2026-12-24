@@ -15,12 +15,12 @@ tool-change messages, offloaded images) and still reads the dsh 0.1
 
 ```bash
 kiro-cli login
-ns-bridge install dsh --profile <profile>
+ns-bridge install dsh --profile <profile>   # omit --profile for every profile
 ```
 
 That links the prebuilt bundles from the CLI package into the profile with
-`dsh plugin --profile <profile> add link:<path>`. Profile `desktop` stays with
-the Electron app.
+`dsh plugin --profile <profile> add link:<path>`. For the app-owned `desktop`
+profile it edits `package.json` and runs `pnpm` instead; quit the app first.
 
 ### From a local build
 

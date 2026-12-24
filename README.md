@@ -32,7 +32,7 @@ and writes the model catalogs that the hosts read.
 
 ```bash
 npm install -g @ngosangns/ns-bridge
-ns-bridge install          # Pi + OMP (+ OpenCode if set up). DSH needs --profile <name>
+ns-bridge install          # Pi + OMP + every DSH profile (+ OpenCode if set up)
 ns-bridge models refresh   # write the model catalogs
 ```
 
@@ -65,7 +65,7 @@ Each host reuses the session that the vendor's own CLI leaves on your machine.
 | Pi | `ns-bridge install pi` | kiro, devin, grok, arnict, qoder |
 | OMP | `ns-bridge install omp` | kiro, arnict, qoder. OMP has its own `devin` and `xai`. |
 | OpenCode (V2) | `ns-bridge install opencode` | kiro, devin, grok, arnict, qoder |
-| DSH | `ns-bridge install dsh --profile <name>` | kiro, devin, grok, arnict, qoder. Profile `desktop` is not allowed. |
+| DSH | `ns-bridge install dsh [--profile <name>]` | kiro, devin, grok, arnict, qoder. Without `--profile`, every profile. Quit the app to include `desktop`. |
 | ZCode | `ns-bridge zcode setup` | kiro, devin, grok, arnict |
 
 Pick a model with, for example, `pi --model kiro/claude-sonnet-4-6`.
