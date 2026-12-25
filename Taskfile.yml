@@ -9,6 +9,12 @@ tasks:
       - pnpm -r check
       - pnpm -r --if-present self-check
       - pnpm test
+      - task: verify:tla
+
+  verify:tla:
+    desc: Model check formal/ with TLA-ts.
+    cmds:
+      - pnpm verify:tla
 
   hooks:
     desc: Use .githooks/pre-commit in this clone.

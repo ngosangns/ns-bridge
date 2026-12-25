@@ -327,6 +327,7 @@ cd ns-bridge
 pnpm install
 pnpm -r build       # also writes packages/cli/dist/hosts/**
 pnpm -r check       # one tsc over source and tests
+pnpm verify:tla     # model checks, see formal/README.md
 pnpm test           # vitest projects: bridge, util, kiro, devin, grok, arnict, qoder, pi, omp, cli
 pnpm vitest run --project kiro   # one project
 pnpm lint           # biome check .  (lint:fix / format to write)

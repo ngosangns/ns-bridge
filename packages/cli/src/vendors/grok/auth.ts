@@ -3,9 +3,10 @@
 
 import { randomBytes } from "node:crypto";
 import { constants } from "node:fs";
-import { access, chmod, type FileHandle, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { access, chmod, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { acquireFileLock, type LockIo } from "../../util/file-lock.js";
 import { GROK_LOGIN_MESSAGE, GrokAuthError } from "./errors.js";
 
 export const DEFAULT_OIDC_ISSUER = "https://auth.x.ai";
@@ -216,32 +217,37 @@ function delay(ms: number): Promise<void> {
 }
 
 /** Exclusive lock beside the auth file so two processes do not rotate one refresh token. */
-async function acquireAuthLock(authPath: string): Promise<FileHandle> {
-  const lockPath = `${authPath}.lock`;
+async function acquireAuthLock(authPath: string): Promise<void> {
   const deadline = Date.now() + LOCK_WAIT_MS;
-  for (;;) {
-    try {
-      return await open(lockPath, "wx", 0o600);
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (code !== "EEXIST") throw error;
+  const io: LockIo = {
+    async create(path) {
       try {
-        const info = await stat(lockPath);
-        if (Date.now() - info.mtimeMs > LOCK_STALE_MS) {
-          await rm(lockPath, { force: true });
-          continue;
-        }
+        await (await open(path, "wx", 0o600)).close();
+        return true;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+        return false;
+      }
+    },
+    async isStale(path) {
+      try {
+        return Date.now() - (await stat(path)).mtimeMs > LOCK_STALE_MS;
       } catch {
         // The holder removed the lock between the failed create and this stat.
+        return false;
       }
-      if (Date.now() > deadline) throw new GrokAuthError(GROK_LOGIN_MESSAGE);
+    },
+    remove: (path) => rm(path, { force: true }),
+    async wait() {
+      if (Date.now() > deadline) return false;
       await delay(25);
-    }
-  }
+      return true;
+    },
+  };
+  if (!(await acquireFileLock(io, `${authPath}.lock`))) throw new GrokAuthError(GROK_LOGIN_MESSAGE);
 }
 
-async function releaseAuthLock(authPath: string, handle: FileHandle): Promise<void> {
-  await handle.close();
+async function releaseAuthLock(authPath: string): Promise<void> {
   await rm(`${authPath}.lock`, { force: true }).catch(() => undefined);
 }
 
@@ -315,11 +321,11 @@ async function refreshSessionLocked(path: string, options: LoadGrokAccessOptions
 }
 
 async function refreshSession(path: string, options: LoadGrokAccessOptions): Promise<{ accessToken: string }> {
-  const handle = await acquireAuthLock(path);
+  await acquireAuthLock(path);
   try {
     return await refreshSessionLocked(path, options);
   } finally {
-    await releaseAuthLock(path, handle);
+    await releaseAuthLock(path);
   }
 }
 
