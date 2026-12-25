@@ -1,7 +1,7 @@
 // ABOUTME: Opt-in usage estimation policy — dollar value and cache-read estimation.
 // ABOUTME: The host supplies the settings record; the core never reads a file itself.
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_ESTIMATED_CACHE_TIMEOUT_MS,
   DEFAULT_USD_PER_CREDIT,
@@ -11,6 +11,9 @@ import {
 } from "../../../src/vendors/kiro/usage-tracking.js";
 
 describe("resolveKiroUsageTracking", () => {
+  // Vitest 4 keeps one spy (and its calls) per method until it is restored.
+  afterEach(() => vi.restoreAllMocks());
+
   it("is disabled when the host supplies no section", () => {
     expect(resolveKiroUsageTracking(undefined)).toEqual(KIRO_USAGE_TRACKING_DISABLED);
     expect(resolveKiroUsageTracking(null)).toEqual(KIRO_USAGE_TRACKING_DISABLED);
