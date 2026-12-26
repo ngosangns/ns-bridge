@@ -1,7 +1,7 @@
 import { chmod, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadGrokAccess, pickGrokAccount, resetGrokAuthCacheForTests } from "../../../src/vendors/grok/auth.js";
 import { GrokAuthError } from "../../../src/vendors/grok/errors.js";
 
@@ -72,6 +72,31 @@ describe("Grok CLI session", () => {
     expect(record.expires_at).toBe("2026-10-20T00:02:30.000Z");
     expect(saved.other.note).toBe("leave-me");
     expect((await stat(path)).mode & 0o777).toBe(0o600);
+  });
+
+  it("gives up on a silent server before the lock counts as abandoned", async () => {
+    const path = await authFile({ "https://auth.x.ai::client-1": account() });
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      expect(ms).toBeLessThan(30_000);
+      return AbortSignal.abort();
+    });
+    // Answers only when the caller aborts.
+    const fetchImpl = (_input: string | URL | Request, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        const fail = () => reject(new Error("aborted"));
+        if (!init?.signal) setTimeout(fail, 60_000);
+        else if (init.signal.aborted) fail();
+        else init.signal.addEventListener("abort", fail);
+      });
+    await expect(
+      loadGrokAccess({
+        authPath: path,
+        now: Date.parse("2026-10-20T00:00:30.000Z"),
+        fetchImpl: fetchImpl as typeof fetch,
+      }),
+    ).rejects.toBeInstanceOf(GrokAuthError);
+    expect(timeout).toHaveBeenCalled();
+    timeout.mockRestore();
   });
 
   it("keeps a still-valid token when refresh fails", async () => {
