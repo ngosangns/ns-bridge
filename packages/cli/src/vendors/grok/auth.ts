@@ -29,6 +29,12 @@ const LOCK_WAIT_MS = 20_000;
 /** A lock older than this is from a crashed process and can be replaced. */
 const LOCK_STALE_MS = 30_000;
 
+/**
+ * How long one refresh may take on the network. It runs under the lock, so it
+ * ends before a waiter gives up and before the lock counts as abandoned.
+ */
+const REFRESH_TIMEOUT_MS = 15_000;
+
 export interface GrokAccount {
   key?: string;
   refresh_token?: string;
@@ -130,7 +136,10 @@ export async function refreshGrokAccess(input: {
   issuer?: string;
   fetchImpl?: typeof fetch;
 }): Promise<{ accessToken: string; refreshToken?: string; expiresIn: number }> {
-  const fetchImpl = input.fetchImpl ?? fetch;
+  const signal = AbortSignal.timeout(REFRESH_TIMEOUT_MS);
+  const baseFetch = input.fetchImpl ?? fetch;
+  // One deadline for discovery and the token call together.
+  const fetchImpl: typeof fetch = (url, init) => baseFetch(url, { ...init, signal });
   const endpoint = await resolveTokenEndpoint(input.issuer ?? DEFAULT_OIDC_ISSUER, fetchImpl);
   const body = new URLSearchParams({
     grant_type: "refresh_token",
