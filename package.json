@@ -15,12 +15,16 @@
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "test": "vitest run",
-    "verify:tla": "node scripts/verify-tla.mjs"
+    "verify:tla": "node scripts/verify-tla.mjs",
+    "verify:formal": "pnpm verify:tla && pnpm test:coverage",
+    "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
     "@ngosangns/ns-bridge": "workspace:*",
+    "@vitest/coverage-v8": "4.1.12",
     "esbuild": "^0.28.2",
+    "fast-check": "5.0.1",
     "tla": "0.0.25",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"

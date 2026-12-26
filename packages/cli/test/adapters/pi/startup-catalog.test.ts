@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -96,6 +96,9 @@ describe("catalog refresh does not block host startup", () => {
     child.execSync.mockClear();
     child.spawn.mockClear();
     child.spawnSync.mockClear();
+    rmSync(KIRO_MANAGEMENT_CACHE_PATH, { force: true });
+    rmSync(join(homedir(), ".pi", "agent", "cache", "ns-pi-provider"), { recursive: true, force: true });
+    resetDefaultCatalogCache();
   });
 
   it("registers Kiro from disk while credential refresh is still pending", async () => {

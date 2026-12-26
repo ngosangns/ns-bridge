@@ -10,6 +10,32 @@ export default defineConfig({
   test: {
     // Streams record usage under ~/.ns-bridge/usage by default. Tests must not touch it.
     env: { NS_BRIDGE_USAGE: "0" },
+    coverage: {
+      provider: "v8",
+      include: ["packages/cli/src/**/*.ts"],
+      // Host registration and process entrypoints need a real Pi/OMP/DSH/OpenCode
+      // host or spawn a child CLI; their logic lives in the tested modules below.
+      exclude: [
+        "packages/cli/src/main.ts",
+        "packages/cli/src/refresh-entry.ts",
+        "packages/cli/src/refresh.ts",
+        "packages/cli/src/self.ts",
+        "packages/cli/src/host-entry/**",
+        "packages/cli/src/adapters/omp/index.ts",
+        "packages/cli/src/adapters/opencode/index.ts",
+        "packages/cli/src/adapters/dsh/*/index.ts",
+        "packages/cli/src/adapters/pi/extension.ts",
+        "packages/cli/src/adapters/pi/*/provider.ts",
+        "packages/cli/src/adapters/pi/*/api-mode.ts",
+        "packages/cli/src/adapters/pi/*/message.ts",
+      ],
+      reporter: ["text-summary", "text"],
+      thresholds: {
+        lines: 90,
+        branches: 80,
+        functions: 85,
+      },
+    },
     projects: [
       {
         test: {

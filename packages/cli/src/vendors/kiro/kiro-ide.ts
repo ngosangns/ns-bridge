@@ -38,9 +38,17 @@ function readKiroIdeToken(allowExpired: boolean): KiroCredentials | undefined {
     if (!existsSync(KIRO_IDE_TOKEN_PATH)) return undefined;
 
     const tokenData = JSON.parse(readFileSync(KIRO_IDE_TOKEN_PATH, "utf-8")) as KiroIdeTokenFile;
-    if (!tokenData.accessToken || !tokenData.refreshToken) return undefined;
+    if (
+      typeof tokenData.accessToken !== "string" ||
+      !tokenData.accessToken ||
+      typeof tokenData.refreshToken !== "string" ||
+      !tokenData.refreshToken
+    ) {
+      return undefined;
+    }
 
     const expiresAt = new Date(tokenData.expiresAt).getTime();
+    if (!Number.isFinite(expiresAt)) return undefined;
     if (!allowExpired && Date.now() >= expiresAt - 2 * 60 * 1000) return undefined;
 
     const region = normalizeRegion(tokenData.region) ?? "us-east-1";
@@ -53,9 +61,9 @@ function readKiroIdeToken(allowExpired: boolean): KiroCredentials | undefined {
       const regPath = join(SSO_CACHE_DIR, `${tokenData.clientIdHash}.json`);
       if (existsSync(regPath)) {
         try {
-          const reg = JSON.parse(readFileSync(regPath, "utf-8")) as KiroIdeClientFile;
-          clientId = reg.clientId ?? "";
-          clientSecret = reg.clientSecret ?? "";
+          const reg = JSON.parse(readFileSync(regPath, "utf-8")) as Partial<KiroIdeClientFile>;
+          if (typeof reg.clientId === "string") clientId = reg.clientId;
+          if (typeof reg.clientSecret === "string") clientSecret = reg.clientSecret;
         } catch {
           // Ignore — we can still use the token without a refresh client
         }

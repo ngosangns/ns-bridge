@@ -428,6 +428,8 @@ function compileMapField(desc: MapFieldDesc): CompiledField {
     toJson(message, output) {
       const input = Reflect.get(message, name);
       if (!isMessageObject(input)) return;
+      const keys = Object.keys(input);
+      if (keys.length === 0) return;
       const mapOutput: { [key: string]: JsonValue } = Object.create(null);
       for (const entryKey in input) {
         mapOutput[entryKey] = valCodec.toJson(input[entryKey]);
@@ -645,7 +647,7 @@ function requireBytes(value: unknown): Uint8Array {
 }
 
 function requireNumber(value: unknown): number {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "number") return value;
   throw new Error(`Expected number, got ${typeof value}`);
 }
 
@@ -850,6 +852,7 @@ class Reader {
     let shift = 0;
     while (this.pos < this.len) {
       const byte = this.buf[this.pos++];
+      if (shift === 28 && (byte & 0x70) !== 0) throw new Error("Varint exceeds 32 bits");
       result |= (byte & 0x7f) << shift;
       if ((byte & 0x80) === 0) return result >>> 0;
       shift += 7;
@@ -867,6 +870,7 @@ class Reader {
     let shift = 0n;
     while (this.pos < this.len) {
       const byte = this.buf[this.pos++];
+      if (shift === 63n && (byte & 0x7e) !== 0) throw new Error("Varint exceeds 64 bits");
       result |= BigInt(byte & 0x7f) << shift;
       if ((byte & 0x80) === 0) return BigInt.asIntN(64, result);
       shift += 7n;

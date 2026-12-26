@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PROVIDERS } from "../src/selection.js";
 
 /**
@@ -95,6 +95,10 @@ let env: NodeJS.ProcessEnv;
 
 beforeAll(() => {
   if (!existsSync(main)) spawnSync("pnpm", ["run", "build"], { cwd: cliRoot, stdio: "ignore", timeout: 300_000 });
+});
+
+function resetSandbox(): void {
+  if (sandbox) rmSync(sandbox, { recursive: true, force: true });
   sandbox = mkdtempSync(join(tmpdir(), "ns-bridge-install-"));
   home = join(sandbox, "home");
   log = join(sandbox, "calls.log");
@@ -122,10 +126,17 @@ beforeAll(() => {
   delete env.DSH_HOME;
   delete env.OPENCODE_CONFIG_DIR;
   delete env.XDG_CONFIG_HOME;
+}
+
+beforeEach(() => {
+  resetSandbox();
 });
 
-afterAll(() => {
-  if (sandbox) rmSync(sandbox, { recursive: true, force: true });
+afterEach(() => {
+  if (sandbox) {
+    rmSync(sandbox, { recursive: true, force: true });
+    sandbox = "";
+  }
 });
 
 /** Five provider bundles, then the update banner: the order a profile links them. */
@@ -166,6 +177,7 @@ describe("ns-bridge install/uninstall against fake hosts", () => {
   });
 
   it("is safe to run twice: no duplicate Pi entries, same patch", () => {
+    expect(nsBridge(["install", "all", "--profile", "test"]).status).toBe(0);
     const before = readFileSync(join(home, ".dsh", "profiles", "test", "cordis.patch.yml"), "utf8");
     const result = nsBridge(["install", "all", "--profile", "test"]);
     expect(result.status).toBe(0);
@@ -178,11 +190,10 @@ describe("ns-bridge install/uninstall against fake hosts", () => {
       mkdirSync(join(home, ".dsh", "profiles", name), { recursive: true });
       writeFileSync(join(home, ".dsh", "profiles", name, "package.json"), "{}");
     }
-    const before = readFileSync(log, "utf8").trim().split("\n").length;
     const result = nsBridge(["install", "dsh"]);
     expect(result.stderr).toBe("");
     expect(result.status).toBe(0);
-    const calls = readFileSync(log, "utf8").trim().split("\n").slice(before);
+    const calls = readFileSync(log, "utf8").trim().split("\n");
     const remove = (profile: string) => `dsh plugin --profile ${profile} remove ${DSH_NAMES}`;
     const add = (profile: string) => `dsh plugin --profile ${profile} add ${DSH_LINKS}`;
     for (const name of ["alpha", "beta"]) {
@@ -197,6 +208,7 @@ describe("ns-bridge install/uninstall against fake hosts", () => {
   });
 
   it("uninstalls everything it registered", () => {
+    expect(nsBridge(["install", "all", "--profile", "test"]).status).toBe(0);
     const result = nsBridge(["uninstall", "all", "--profile", "test"]);
     expect(result.status).toBe(0);
     expect(settingsPackages()).toEqual(["npm:other-extension"]);
@@ -231,6 +243,7 @@ describe("ns-bridge install opencode on an isolated HOME", () => {
   });
 
   it("joins a plain install once the config directory exists, and uninstall removes only the link", () => {
+    expect(nsBridge(["install", "opencode"]).status).toBe(0);
     expect(nsBridge(["install", "--dry-run"]).stdout).toContain(`link ${link()}`);
     const result = nsBridge(["uninstall", "opencode"]);
     expect(result.status).toBe(0);

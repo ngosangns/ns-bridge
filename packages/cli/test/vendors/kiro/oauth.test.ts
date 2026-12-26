@@ -3,6 +3,7 @@ import {
   getKiroCliCredentials,
   getKiroCliCredentialsAllowExpired,
   getKiroCliSocialToken,
+  getKiroCliSocialTokenAllowExpired,
   saveKiroCliCredentials,
 } from "../../../src/vendors/kiro/kiro-cli.js";
 import { getKiroIdeCredentials, getKiroIdeCredentialsAllowExpired } from "../../../src/vendors/kiro/kiro-ide.js";
@@ -26,10 +27,18 @@ vi.mock("../../../src/vendors/kiro/kiro-ide.js", () => ({
 }));
 
 beforeEach(() => {
-  vi.mocked(getKiroCliSocialToken).mockReset();
-  vi.mocked(getKiroCliSocialToken).mockReturnValue(undefined);
-  vi.mocked(getKiroIdeCredentials).mockReset();
-  vi.mocked(getKiroIdeCredentials).mockReturnValue(undefined);
+  delete process.env.KIRO_AUTH_SOURCE;
+  vi.mocked(getKiroCliCredentials).mockReset().mockReturnValue(undefined);
+  vi.mocked(getKiroCliCredentialsAllowExpired).mockReset().mockReturnValue(undefined);
+  vi.mocked(getKiroCliSocialToken).mockReset().mockReturnValue(undefined);
+  vi.mocked(getKiroCliSocialTokenAllowExpired).mockReset().mockReturnValue(undefined);
+  vi.mocked(getKiroIdeCredentials).mockReset().mockReturnValue(undefined);
+  vi.mocked(getKiroIdeCredentialsAllowExpired).mockReset().mockReturnValue(undefined);
+  vi.mocked(saveKiroCliCredentials).mockClear();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe("Feature 3: OAuth — Token Refresh", () => {
